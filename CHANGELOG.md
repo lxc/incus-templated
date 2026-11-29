@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Every command, `version` included, no longer logs a `GOMEMLIMIT` error on
+  systems without cgroups such as macOS; the daemon sets the limit at startup
+  and warns only on a real failure. (by @tallica)
+
 ## [v1.0.0-beta.2] - 2026-11-29
 
 `caddy-config` is now `incus-templated`: it renders any Go template from

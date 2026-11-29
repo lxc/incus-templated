@@ -12,10 +12,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/KimMachineGun/automemlimit/memlimit"
 	"github.com/urfave/cli/v3"
 	"go.uber.org/automaxprocs/maxprocs"
-
-	_ "github.com/KimMachineGun/automemlimit"
 
 	"github.com/lxc/incus-compose/iclient"
 	ievlog "github.com/lxc/incus-compose/ievent/log"
@@ -242,6 +241,12 @@ func mainAction(ctx context.Context, args *mainActionArgs) error {
 	}
 
 	defer undo()
+
+	// Without cgroups (macOS, BSD) there is no limit to follow, which is not a failure.
+	_, err = memlimit.Set()
+	if err != nil && !errors.Is(err, memlimit.ErrCgroupsNotSupported) {
+		logger.Warn("setting GOMEMLIMIT", "err", err)
+	}
 
 	logger.Info("Starting",
 		"version", version,
