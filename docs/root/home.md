@@ -7,7 +7,7 @@ title: incus-templated
 leafwiki_id: frWCDE_vR
 leafwiki_title: incus-templated
 leafwiki_created_at: "2026-09-15T22:05:21Z"
-leafwiki_updated_at: "2026-09-15T22:23:42.502291694Z"
+leafwiki_updated_at: "2026-09-15T22:23:42Z"
 leafwiki_creator_id: system
 leafwiki_last_author_id: zyZjvP_vg
 ---

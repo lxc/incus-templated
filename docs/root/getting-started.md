@@ -7,7 +7,7 @@ title: Getting Started
 leafwiki_id: drZjvElvg
 leafwiki_title: Getting Started
 leafwiki_created_at: "2026-09-15T22:05:21Z"
-leafwiki_updated_at: "2026-09-15T22:23:15.032427752Z"
+leafwiki_updated_at: "2026-09-15T22:23:15Z"
 leafwiki_creator_id: system
 leafwiki_last_author_id: zyZjvP_vg
 ---
