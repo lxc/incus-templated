@@ -4,7 +4,7 @@
 [![Coverage 91%](https://img.shields.io/badge/coverage-91%25-brightgreen)](https://github.com/lxc/incus-templated/actions)
 [![License Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-Render any Go template from [Incus](https://linuxcontainers.org/incus/) instance labels and deploy it on every instance lifecycle event via `ievent`, with optional `format`, `validate`, and `reload` steps. A [Caddy](https://caddyserver.com/) reverse proxy preset ships built in; Prometheus `file_sd` targets, HAProxy backends, or DNS zones are a template away.
+Render any Go template from [Incus](https://linuxcontainers.org/incus/) instance labels and deploy it on every instance lifecycle event via `ievent`, with optional `format`, `validate`, and `reload` steps. A [Caddy](https://caddyserver.com/) reverse proxy preset ships built in; Nginx, HAProxy, Traefik, Envoy, Prometheus `file_sd`, CoreDNS or BIND DNS zones, and any other file-configured service are a template away.
 
 ```yaml
 services:
@@ -239,9 +239,11 @@ See the full [Prometheus `file_sd` example](https://templated.incus-compose.org/
 
 ---
 
-## Caddy Labels Reference
+## Labels Reference
 
-For a Caddy target bound to prefix `edge` (`--target edge,preset=caddy,instance=caddy-1,project=default` or `--target edge,preset=caddy,path=/etc/caddy/Caddyfile`):
+Any running instance carrying `user.label.<label>` or `user.label.<label>.*` (written under `labels:` in `compose.yaml`) is passed to that target's template as `.Label` and `.Labels`. For custom templates, you define whatever sub-keys your template reads.
+
+For the built-in Caddy preset bound to prefix `edge` (`--target edge,preset=caddy,instance=caddy-1,project=default` or `--target edge,preset=caddy,path=/etc/caddy/Caddyfile`):
 
 ### Compressed Format
 
@@ -273,7 +275,7 @@ Full documentation is available at [templated.incus-compose.org](https://templat
 - **[Getting Started](https://templated.incus-compose.org/getting-started)** - Installation, prerequisites, and first deployment
 - **[Architecture & Security](https://templated.incus-compose.org/architecture)** - Process isolation, volume resolution, and concurrency model
 - **[Configuration Reference](https://templated.incus-compose.org/configuration)** - Targets, presets, the YAML config file, canonical `INCUS_TEMPLATED_*` environment variables, and HTTP endpoints
-- **[Caddy Labels & Routing](https://templated.incus-compose.org/labels)** - Compressed and structured label specifications, redirects, and load balancing
+- **[Labels & Routing](https://templated.incus-compose.org/labels)** - Generic instance label matching, IPv4 resolution, and Caddy compressed/structured label specifications
 - **[Templates](https://templated.incus-compose.org/templates)** - Template data, funcs, Prometheus and cluster examples, and the Caddy preset
 - **[Examples](https://templated.incus-compose.org/examples)** - Complete stacks for the Caddy preset and Prometheus `file_sd`
 - **[Deployment & Operations](https://templated.incus-compose.org/deployment)** - Production compose stacks, reboot survival, and troubleshooting

@@ -173,7 +173,7 @@ incus-templated run \
 
 ## Next Steps
 
-- Explore label options in [Caddy Labels & Routing](/labels).
+- Explore generic and Caddy label options in [Labels & Routing](/labels).
 - Render anything else, or customize reverse proxy blocks, in [Templates](/templates).
 - Review all configuration options in [Configuration Reference](/configuration).
 - See complete stacks, including Prometheus `file_sd`, in [Examples](/examples).

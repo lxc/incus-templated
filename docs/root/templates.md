@@ -1,5 +1,5 @@
 ---
-description: The data every target template sees, the template funcs, and the Caddy preset with its per-vhost templates.
+description: Go template data and funcs for rendering Nginx, HAProxy, Prometheus file_sd, DNS zones, and the built-in Caddy preset from Incus instance labels.
 editor: markdown
 published: true
 title: Templates
@@ -13,7 +13,7 @@ leafwiki_last_author_id: system
 
 # Templates
 
-Every target renders one Go [`text/template`](https://pkg.go.dev/text/template) into one file. A target names its template with `template=<file>` (resolved against `--templates-dir` unless absolute) or takes one from a preset (`preset=caddy`). A target's own template file is read once at startup; Caddy per-vhost templates are re-read from disk on every render, so edits to them apply on the next event.
+Every target renders one Go [`text/template`](https://pkg.go.dev/text/template) into one file - whether a Caddyfile, Nginx upstream config, HAProxy backend file, Traefik dynamic config, Prometheus `file_sd` JSON, or a CoreDNS/BIND zone file. A target names its template with `template=<file>` (resolved against `--templates-dir` unless absolute) or takes one from a preset (`preset=caddy`). A target's own template file is read once at startup; Caddy per-vhost templates are re-read from disk on every render, so edits to them apply on the next event.
 
 ---
 

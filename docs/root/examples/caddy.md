@@ -27,8 +27,8 @@ split **external** (public) and **internal** (LAN) Caddy instances, static site
 hosting, shared Let's Encrypt certificates, custom target templates, and
 per-vhost templates.
 
-- [Caddy Labels & Routing](/labels) - compressed and structured label syntax,
-  load balancing, redirects, and network selection.
+- [Labels & Routing](/labels) - generic label matching, Caddy compressed and
+  structured label syntax, load balancing, redirects, and network selection.
 - [Templates](/templates#caddy-preset) - the preset's template and per-vhost
   templates.
 - [Deployment & Operations](/deployment) - volume lifecycle, reboot survival,

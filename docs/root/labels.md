@@ -1,56 +1,101 @@
 ---
-description: Reference guide for the Caddy preset: reverse proxy routes from Incus instance labels.
+description: How Incus instance labels feed any target template (Caddy, Nginx, HAProxy, Traefik, Prometheus file_sd, DNS zones), plus the built-in Caddy preset reference.
 editor: markdown
 published: true
-title: Caddy Labels & Routing
+title: Labels & Routing
 leafwiki_id: erZCvElDR
-leafwiki_title: Caddy Labels & Routing
+leafwiki_title: Labels & Routing
 leafwiki_created_at: "2026-09-15T22:05:21Z"
 leafwiki_updated_at: "2026-09-15T22:05:21Z"
 leafwiki_creator_id: system
 leafwiki_last_author_id: system
 ---
 
-# Caddy Labels & Routing
+# Labels & Routing
 
-The Caddy preset derives routing rules from labels assigned to Incus containers and virtual machines. Other templates read labels directly; see [Templates](templates).
+`incus-templated` selects running Incus containers and virtual machines by their labels and passes them into any Go template. That can drive anything you can render into a config file and optionally format, validate, and reload - reverse proxies and load balancers (Caddy, Nginx, HAProxy, Traefik, Envoy, Varnish), monitoring discovery (Prometheus `file_sd`, Blackbox Exporter), DNS servers (CoreDNS, BIND, PowerDNS, dnsmasq), or custom services.
+
+The first part of this page covers how labels work for **any** target template. The second part is the complete label reference for the built-in **Caddy preset**, which ships as the main ready-to-use example.
 
 ---
 
-## Target Binding Syntax
+## How Labels Work (Any Target)
 
-These labels are read by the Caddy preset. A `--target` with `preset=caddy` binds a label prefix to a Caddy server (see [Configuration](configuration#targets)):
+Every target binds to one label prefix via `--target <label>,...` or `label:` in `--config` (see [Configuration](/configuration#targets)):
 
 ```bash
-# Caddy in an Incus container
---target edge,preset=caddy,instance=caddy-prod,project=default
-
-# Caddy on the local OS
+# Built-in Caddy preset (container or local OS)
+--target edge,preset=caddy,instance=caddy-1,project=default
 --target edge,preset=caddy,path=/etc/caddy/Caddyfile
 
-# Your own global block, the preset's commands
+# Any custom template (Nginx, HAProxy, Prometheus, CoreDNS, ...)
+--target web,instance=nginx,project=edge,path=/etc/nginx/nginx.conf,template=nginx.conf.tmpl,validate='nginx -t -c {staging}',reload='nginx -s reload'
+--target lb,path=/etc/haproxy/haproxy.cfg,template=haproxy.cfg.tmpl,validate='haproxy -c -f {staging}',reload='systemctl reload haproxy'
+--target prom,instance=prometheus,project=monitoring,path=/etc/prometheus/sd/incus.json,template=file_sd.json.tmpl
+```
+
+Targets can be repeated, comma- or whitespace-separated in `--target` / `INCUS_TEMPLATED_TARGETS`, or listed in a YAML `--config` file so one `incus-templated` instance can drive multiple unrelated services at once.
+
+### Label Prefixing & Compose Syntax
+
+In Incus, user-defined labels live under the `user.label.` prefix. When using **`incus-compose`**, `user.label.` is automatically prepended to every key under `labels:`.
+
+| In `compose.yaml` | In Incus (`incus config show <instance>`) | In a Go template |
+|---|---|---|
+| `labels: prom: "node"` | `user.label.prom: "node"` | `.Label` (`"node"`) |
+| `labels: prom.port: "9100"` | `user.label.prom.port: "9100"` | `.Labels.port` (`"9100"`) |
+| `labels: edge: "example.com,upstream=8080"` | `user.label.edge: "example.com,upstream=8080"` | `.Label` (read by `vhosts .`) |
+
+### Matching Rules & Custom Label Schemas
+
+A running instance is included in a target's `.Instances` slice whenever it carries `user.label.<label>` **or** any nested key `user.label.<label>.*`.
+
+For custom templates, you define whatever sub-keys your template needs:
+
+```yaml
+services:
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.9.1
+    labels:
+      prom: node
+      prom.port: "9100"
+
+  backend:
+    image: my-api:latest
+    labels:
+      lb.backend: api
+      lb.port: "8080"
+      lb.weight: "10"
+```
+
+Inside the template, `.Label` holds the root value (`"node"`), `.Labels` holds every sub-key with `<label>.` stripped (`{{ .Labels.port }}`, `{{ .Labels.weight }}`), and `.Config`, `.Devices`, `.Interfaces`, `.Location`, and `.IPv4` expose the rest of the instance metadata. See [Templates](/templates) for the full template data model and funcs.
+
+---
+
+## IPv4 Address Resolution
+
+Every template can call `.IPv4 "<network>"` on an instance (and the Caddy preset uses the same resolution when `network=` is set):
+
+1. **Target Network Matching**:
+   When a network name is provided (e.g. `.IPv4 "internal"` in a template, or `,network=internal` / `<L>.<n>.network` in Caddy labels), `incus-templated` looks for an interface attached to `internal` and returns its first non-loopback IPv4 address.
+2. **First Available Non-Loopback IPv4**:
+   If no network is specified (or the specified network is not attached), `incus-templated` falls back to the first non-loopback IPv4 address across all attached interfaces.
+3. **Loopback & Invalid Address Exclusion**:
+   Addresses in `127.0.0.0/8` (loopback) or unparseable addresses are skipped automatically.
+
+---
+
+## Caddy Preset Labels
+
+The built-in `preset=caddy` reads a structured set of labels through its `vhosts` template func to generate reverse proxy blocks, load-balanced upstreams, and redirects. You can combine `preset=caddy` with your own root `template=` to customize the global block or static sites while keeping the preset's commands:
+
+```bash
 --target edge,preset=caddy,instance=caddy-prod,project=default,template=edge.caddyfile
 ```
 
-Targets can be repeated, or comma- or whitespace-separated within a single flag or `INCUS_TEMPLATED_TARGETS`, to route different subsets of services to distinct Caddy servers.
+### Compressed Labels Reference
 
----
-
-## Label Prefixing & Compose Syntax
-
-In Incus, user-defined labels carry the `user.label.` prefix.
-
-When using **`incus-compose`**, the `user.label.` prefix is automatically added to all entries under the `labels:` section.
-
-| In `compose.yaml` | In Incus (`incus config show <instance>`) |
-|---|---|
-| `labels: edge: "example.com,upstream=8080"` | `user.label.edge: "example.com,upstream=8080"` |
-
----
-
-## Label Reference
-
-For a target bound to prefix `edge`:
+For a Caddy target bound to prefix `edge`:
 
 | Label | Description | Example |
 |---|---|---|
@@ -58,66 +103,52 @@ For a target bound to prefix `edge`:
 | `user.label.edge.redirs` | Plain redirection domain(s) mapping to primary domain. Options: `,uri` (default), `,no-uri`, or `,template=<file>`. | `www.example.com,no-uri old.example.com,template=redir.caddyfile` |
 | `user.label.edge.service` | Custom service name override (defaults to `user.incus-compose.service`). Groups instance replicas together. | `payments-api` |
 
----
+### Structured Labels Format
 
-## Structured Labels Format
-
-As an alternative to compressed single-string label values, `incus-templated` supports a structured label format using individual key-value pairs:
+As an alternative to compressed single-string label values, the Caddy preset supports a structured label format using individual key-value pairs:
 
 ```yaml
 services:
   wiki:
     labels:
       caddy-external.0.domain: example.com
-      caddy-external.0.upstream: 8080
+      caddy-external.0.upstream: "8080"
       caddy-external.0.redirs.0: www.example.com,uri
       caddy-external.0.redirs.1: wiki.example.com,uri
       caddy-external.0.redirs.2: docs.example.com,uri
       caddy-internal.0.domain: example.com
-      caddy-internal.0.upstream: 8080
+      caddy-internal.0.upstream: "8080"
+      caddy-internal.0.template: internal_acme.caddyfile
       caddy-internal.0.redirs.0: www.example.com,uri,template=internal_acme.caddyfile
       caddy-internal.0.redirs.1: wiki.example.com,uri,template=internal_acme.caddyfile
       caddy-internal.0.redirs.2: docs.example.com,uri,template=internal_acme.caddyfile
 ```
 
-### Schema & Keys
+#### Schema & Keys
 
 For target label `<L>` and route index `<n>` (non-negative integer):
 
 | Label Key | Description | Example |
 |---|---|---|
 | `<L>.<n>.domain` | **(Required)** Domain name(s) to match for route `<n>`. | `example.com` |
-| `<L>.<n>.upstream` | Upstream port (e.g. `8080`) or `host:port`. | `8080` |
-| `<L>.<n>.template` | Custom Caddyfile site template for route `<n>`. | `internal_acme.caddyfile` |
+| `<L>.<n>.upstream` | Upstream port (e.g. `8080`), `host:port`, or `none`/`false` to omit `reverse_proxy`. | `"8080"` |
+| `<L>.<n>.template` | Custom Caddyfile site template (file in `--templates-dir` or inline) for route `<n>`. | `internal_acme.caddyfile` |
 | `<L>.<n>.network` | Network interface name for IP resolution. | `eth0` |
-| `<L>.<n>.redir` | Canonical redirect target (instead of upstream). | `https://new.example.com{uri}` |
+| `<L>.<n>.redir` | Canonical redirect target (instead of upstream). Preserves `{uri}` unless `<L>.<n>.uri` is `"false"`. | `https://new.example.com{uri}` |
 | `<L>.<n>.redirs.<m>` | Alias redirect domain with optional flags (e.g. `,uri`, `,no-uri`, `,template=<file>`). | `www.example.com,uri` |
+| `<L>.<n>.<flag>` | Any extra key-value pair passed to the vhost template as `.Flags.<flag>`. | `resolvers: "1.1.1.1 1.0.0.1"` |
 
-### Rules
+#### Rules
 
 - **Service is once per instance**: Service name is set per instance (`user.label.<L>.service` or compose service), not per route index.
-- **No mixing formats on a single instance**: An instance must use either legacy compressed labels or structured labels for a given target label. Mixing both formats on the same instance logs an error and skips the instance. Different instances in the same project can use different formats.
+- **No mixing formats on a single instance**: An instance must use either compressed labels or structured labels for a given target label. Mixing both formats on the same instance logs an error and skips the instance. Different instances in the same project can use different formats.
 - **Required domain**: Each route index `<n>` must define `.domain`. If omitted, an error is logged and route `<n>` is skipped.
 - **Sparse indices**: Index gaps are valid (e.g. indices `0` and `2` without `1`). Routes are sorted and evaluated numerically.
 - **Redirection indices**: Multiple redirect domains use `.redirs.<m>` with ascending numeric indices `<m>`.
 
-
 ---
 
-## IPv4 Address Resolution
-
-`incus-templated` resolves upstream container IP addresses dynamically:
-
-1. **Target Network Matching**:
-   If the `network` flag is set on the target label (e.g. `,network=internal` or `user.label.<prefix>.network`), `incus-templated` searches the instance's interfaces for one attached to `internal` and selects its first non-loopback IPv4 address.
-2. **First Available Non-Loopback IPv4**:
-   If no network is specified (or the specified network is not attached), `incus-templated` selects the first non-loopback IPv4 address across all attached interfaces.
-3. **Loopback & Invalid Address Exclusion**:
-   Addresses matching `127.0.0.0/8` (loopback) or unparseable IP addresses are automatically skipped.
-
----
-
-## Routing Patterns & Examples
+## Caddy Routing Patterns & Examples
 
 ### 1. Simple Reverse Proxy
 
@@ -224,12 +255,12 @@ example.com {
 	reverse_proxy 10.0.1.15:80
 }
 
-old.example.com {
-	redir https://example.com permanent
-}
-
 www.example.com {
 	redir https://example.com{uri} permanent
+}
+
+old.example.com {
+	redir https://example.com permanent
 }
 ```
 
@@ -250,3 +281,10 @@ services:
       edge: "backend.internal,upstream=8000,network=appbr0"
 ```
 
+---
+
+## Next Steps
+
+- Write templates for any service or customize Caddy blocks in [Templates](/templates).
+- See a full non-Caddy stack in the [Prometheus Example](/examples/prometheus).
+- See structured labels and multiple Caddy targets in the [Caddy Example](/examples/caddy).
