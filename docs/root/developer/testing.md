@@ -59,7 +59,7 @@ no `sleep`, and the test does not wait for one.
 Anything that needs Incus state gets it from a real Incus, in the end-to-end
 tier. A fake `incus.InstanceServer` encodes a guess about what the daemon
 returns, and a test that passes against the guess proves nothing. See
-[CONTRIBUTING.md](https://github.com/lxc/incus-caddy-config/blob/main/CONTRIBUTING.md#testing).
+[CONTRIBUTING.md](https://github.com/lxc/incus-templated/blob/main/CONTRIBUTING.md#testing).
 
 Local commands are the one seam: `templated.execCommand` is a package variable
 that the `deploy_os` tests replace to check which commands run, and in what

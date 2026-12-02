@@ -23,7 +23,7 @@ flowchart TD
     Chain --> Plugin["incus-templated Plugin"]
 
     subgraph Storage["Incus Storage Pool"]
-        Vol[("custom/caddy-config volume<br/>mounted at /config")]
+        Vol[("custom/config volume<br/>mounted at /config")]
     end
 
     subgraph Caddy["Serving Caddy Container"]
@@ -31,7 +31,7 @@ flowchart TD
     end
 
     Plugin -->|"1. SFTP write (Caddyfile.tmp)"| Vol
-    Plugin -->|"2. Incus exec ('caddy fmt')"| CaddyProc
+    Plugin -->|"2. Incus exec ('caddy fmt' & 'caddy validate')"| CaddyProc
     Plugin -->|"3. SFTP atomic rename (Caddyfile.tmp &rarr; Caddyfile)"| Vol
     Plugin -->|"4. Incus exec ('caddy reload')"| CaddyProc
 ```
@@ -63,7 +63,7 @@ volumes:
   data:
 ```
 
-When `incus-templated` runs with `--target edge,preset=caddy,instance=caddy,project=default`, it automatically discovers `api`, resolves its Incus bridge IPv4 address, and renders the reverse proxy block into Caddy:
+When `incus-templated` runs with `--target edge,preset=caddy,instance=caddy-1,project=default`, it automatically discovers `api`, resolves its Incus bridge IPv4 address, and renders the reverse proxy block into Caddy:
 
 ```caddyfile
 {
@@ -86,7 +86,7 @@ When you scale, stop, start, or rename instances, Caddy reloads within milliseco
 - **Safe Atomic Swaps**: Renders in memory, writes a staging file, runs your optional format and validate commands inside the instance (`caddy fmt` and `caddy validate` for the preset), and atomically swaps it in via `sftp.PosixRename`. A file that fails validation never replaces the live one.
 - **Single Goroutine Concurrency**: State reconciliation is strictly confined to a single goroutine (Rule A4). No mutexes, lock contention, or race hazards.
 - **Warm Gating**: Changes are suppressed while the event chain is cold (`ChainCold`). Deployments only run once the fleet sweep completes (`ChainWarm`), eliminating route churn on startup.
-- **Any Template**: Each target renders its own Go template with the labelled instances' names, labels, addresses, cluster member and devices; the Caddy preset adds per-vhost templates on top.
+- **Any Template**: Each target renders its own Go template with the labeled instances' names, labels, addresses, cluster member and devices; the Caddy preset adds per-vhost templates on top.
 
 ---
 

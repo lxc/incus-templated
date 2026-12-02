@@ -45,9 +45,11 @@ echo "INCUS_TOKEN=eyJzZXJ2ZXJfbmFtZSI6..." > .env
 
 ## Step 2: Define `compose.yaml`
 
-Create a `compose.yaml` file defining the Caddy proxy and `incus-templated`:
+Create a `compose.yaml` file defining the Caddy proxy and `incus-templated` (`name: default` pins the Incus project, matching `project=default` in the target):
 
 ```yaml
+name: default
+
 services:
   caddy:
     image: docker.io/library/caddy:2.11.4-alpine

@@ -28,6 +28,8 @@ echo "INCUS_TOKEN=$(incus config trust add --quiet incus-templated)" > .env
 Here is the recommended production stack deploying Caddy alongside `incus-templated`:
 
 ```yaml
+name: default
+
 services:
   caddy:
     image: docker.io/library/caddy:2.11.4-alpine

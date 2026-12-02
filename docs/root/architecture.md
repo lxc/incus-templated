@@ -60,7 +60,7 @@ Because Caddy holds no Incus credentials and its Admin API is bound strictly to 
 
 ## Storage Volume Resolution & Direct SFTP Deployer
 
-A target instance keeps its file in an Incus custom storage volume, e.g. Caddy's `caddy-config` volume mounted at `/config`. The diagram follows the Caddy preset; any target with its own commands goes through the same steps.
+A target instance keeps its file in an Incus custom storage volume, e.g. Caddy's `config` volume mounted at `/config`. The diagram follows the Caddy preset; any target with its own commands goes through the same steps.
 
 Rather than requiring `incus-templated` to mount the storage volume locally on the host or in its own container, `incus-templated` communicates entirely through the Incus API:
 

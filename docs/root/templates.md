@@ -13,7 +13,7 @@ leafwiki_last_author_id: system
 
 # Templates
 
-Every target renders one Go [`text/template`](https://pkg.go.dev/text/template) into one file. A target names its template with `template=<file>` (resolved against `--templates-dir` unless absolute) or takes one from a preset (`preset=caddy`). Templates are read once at startup.
+Every target renders one Go [`text/template`](https://pkg.go.dev/text/template) into one file. A target names its template with `template=<file>` (resolved against `--templates-dir` unless absolute) or takes one from a preset (`preset=caddy`). A target's own template file is read once at startup; Caddy per-vhost templates are re-read from disk on every render, so edits to them apply on the next event.
 
 ---
 

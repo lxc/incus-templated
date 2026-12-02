@@ -13,9 +13,9 @@ leafwiki_last_author_id: system
 
 # Developer
 
-- [CONTRIBUTING.md](https://github.com/lxc/incus-caddy-config/blob/main/CONTRIBUTING.md) -
+- [CONTRIBUTING.md](https://github.com/lxc/incus-templated/blob/main/CONTRIBUTING.md) -
   coding, commit and changelog rules, and the project layout.
 - [Architecture & Security](/architecture) - the process model, the SFTP
   deployer, single-goroutine confinement and warm gating.
-- [Testing](testing/) - the test tiers, running against a real Incus, logs and
+- [Testing](testing) - the test tiers, running against a real Incus, logs and
   coverage.

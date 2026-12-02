@@ -201,7 +201,7 @@ When `--http-address` is configured (default `:9153`), `incus-templated` serves 
 
 ### `/metrics` (Prometheus)
 - Available when `--metrics` is set to `true`.
-- Each target is labelled with the file it writes (`target="os:/etc/caddy/Caddyfile"`, or `target="<project>/<instance>:<path>"`):
+- Each target is labeled with the file it writes (`target="os:/etc/caddy/Caddyfile"`, or `target="<project>/<instance>:<path>"`):
   - `templated_render_failed{target}`: `1` while the target fails to render, so its live file is held as it was. A render that succeeds and then fails to deploy reads `0`; that failure is only logged.
   - `templated_render_instances_left_out{target}`: instances left out of the target's last render because they fail to render on their own. See [Templates](templates#template-data).
 - Also serves the enricher's gauges and the Go runtime metrics.
