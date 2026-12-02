@@ -135,12 +135,12 @@ services:
         caddy-internal,preset=caddy,project=caddy,instance=internal,template=internal.caddyfile
       INCUS_TEMPLATED_HTTP_ADDRESS: ":9153"
       INCUS_TEMPLATED_LOG: "INFO"
-      INCUS_TEMPLATED_TEMPLATES_DIR: "/etc/caddy/templates"
+      INCUS_TEMPLATED_TEMPLATES_DIR: "/etc/incus-templated/templates"
     secrets:
       - token
     volumes:
       - incus-templated:/var/lib/incus-templated
-      - ./templates:/etc/caddy/templates:ro
+      - ./templates:/etc/incus-templated/templates:ro
 
 secrets:
   token:

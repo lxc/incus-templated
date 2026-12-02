@@ -170,7 +170,7 @@ Custom templates are specified directly on the target label using the `template=
 
 #### From the templates directory
 
-For reusable site configurations, store templates in a directory mounted to `incus-templated` and pass `--templates-dir /etc/caddy/templates`.
+For reusable site configurations, store templates in a directory mounted to `incus-templated` and pass `--templates-dir /etc/incus-templated/templates`.
 
 When an instance specifies a valid path with an extension (dir+file+ext, e.g. `template=spa_site.caddyfile` or `template=spa_site.tmpl`), `incus-templated` resolves it against `--templates-dir` (or uses an absolute path if provided). If the file does not exist, rendering fails and the live Caddyfile stays as it is.
 
@@ -205,7 +205,7 @@ services:
 #### Example 1: Compression and Security Headers
 
 ```caddyfile
-# /etc/caddy/templates/secure_proxy.caddyfile
+# /etc/incus-templated/templates/secure_proxy.caddyfile
 {{ .Domain }} {
 	encode gzip zstd
 
@@ -236,7 +236,7 @@ services:
 Useful for single-page applications (React, Vue) or microservices serving static assets:
 
 ```caddyfile
-# /etc/caddy/templates/spa_app.caddyfile
+# /etc/incus-templated/templates/spa_app.caddyfile
 {{ .Domain }} {
 	root * /var/www/dist
 	file_server
@@ -256,7 +256,7 @@ Useful for single-page applications (React, Vue) or microservices serving static
 Connects directly to an upstream PHP container running `php-fpm`:
 
 ```caddyfile
-# /etc/caddy/templates/php_site.caddyfile
+# /etc/incus-templated/templates/php_site.caddyfile
 {{ .Domain }} {
 	root * /var/www/html
 	php_fastcgi {{ index .Upstreams 0 }}
@@ -280,7 +280,7 @@ services:
 Optimized for real-time applications requiring continuous flushes and keep-alives:
 
 ```caddyfile
-# /etc/caddy/templates/websocket_proxy.caddyfile
+# /etc/incus-templated/templates/websocket_proxy.caddyfile
 {{ .Domain }} {
 	reverse_proxy {{ range $i, $u := .Upstreams }}{{ if $i }} {{ end }}{{ $u }}{{ end }} {
 		flush_interval -1
