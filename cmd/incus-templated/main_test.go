@@ -191,3 +191,18 @@ func TestRunCommandPluralEnvVars(t *testing.T) {
 	require.Equal(t, "/etc/incus-templated/config.yaml", cfg.ConfigFile)
 	require.Equal(t, []string{"http", "debounce"}, cfg.Exclude)
 }
+
+func TestTrustProjects(t *testing.T) {
+	args := &mainActionArgs{
+		Projects: []string{"beta", "alpha"},
+		Targets: []templated.Target{
+			{Label: "a", Instance: "caddy", Project: "alpha"},
+			{Label: "b", Instance: "caddy", Project: "edge"},
+			{Label: "c", Path: "/tmp/Caddyfile", Project: "ignored"},
+		},
+	}
+	require.Equal(t, []string{"alpha", "beta", "edge"}, args.trustProjects())
+
+	args = &mainActionArgs{Targets: []templated.Target{{Label: "c", Path: "/tmp/Caddyfile"}}}
+	require.Empty(t, args.trustProjects())
+}

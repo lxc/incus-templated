@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `--restricted` now checks the certificate Incus trusts, and refuses to start
+  when it is not restricted to `--project` and every target's project. Incus
+  takes the restriction from the trust token
+  (`incus config trust add --restricted --projects ...`), so the flag never
+  restricted anything on its own. (by @tallica)
 - Every command, `version` included, no longer logs a `GOMEMLIMIT` error on
   systems without cgroups such as macOS; the daemon sets the limit at startup
   and warns only on a real failure. (by @tallica)

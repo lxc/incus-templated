@@ -97,7 +97,7 @@ func runCommand(cfg *config) *cli.Command {
 			},
 			&cli.BoolFlag{
 				Name:        "restricted",
-				Usage:       "Enroll a certificate confined to --project",
+				Usage:       "Require the enrolled certificate to be restricted, and to cover --project and every target's project; the restriction is set on the trust token",
 				Destination: &cfg.Restricted,
 				Sources:     cli.EnvVars("INCUS_TEMPLATED_RESTRICTED"),
 			},
@@ -303,7 +303,7 @@ func run(ctx context.Context, logger *slog.Logger, args *mainActionArgs) error {
 		DataDir:           args.DataDir,
 		SecretsDir:        args.SecretsDir,
 		Restricted:        args.Restricted,
-		Projects:          args.Projects,
+		Projects:          args.trustProjects(),
 		Remote:            args.Remote,
 		UseRemote:         args.UseRemote,
 	}
@@ -317,7 +317,7 @@ func run(ctx context.Context, logger *slog.Logger, args *mainActionArgs) error {
 			break
 		}
 
-		if errors.Is(err, incustrust.ErrNoCredentials) {
+		if errors.Is(err, incustrust.ErrNoCredentials) || errors.Is(err, incustrust.ErrNotRestricted) {
 			return err
 		}
 
