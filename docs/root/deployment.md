@@ -25,6 +25,19 @@ Create a `.env` file alongside `compose.yaml` to provide the trust token (no `--
 echo "INCUS_TOKEN=$(incus config trust add --quiet incus-templated)" > .env
 ```
 
+To run with `INCUS_TEMPLATED_RESTRICTED=true`, restrict the token itself; Incus
+takes the restriction from the token, not from the client. List the monitored
+projects and every target's project:
+
+```bash
+echo "INCUS_TOKEN=$(incus config trust add incus-templated --restricted --projects <list> --quiet)" > .env
+```
+
+If the certificate Incus trusts is not restricted to those projects,
+`incus-templated` logs the error and exits; with `restart: unless-stopped` it
+restarts and logs it again on each start. Restrict the entry with
+`incus config trust edit <fingerprint>`, then restart.
+
 Here is the recommended production stack deploying Caddy alongside `incus-templated`:
 
 ```yaml

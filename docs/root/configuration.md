@@ -30,7 +30,7 @@ Every flag maps to exactly **one canonical environment variable** prefixed with 
 | `--secrets-dir` | `INCUS_TEMPLATED_SECRETS_DIR` | `/run/secrets` | Directory holding secret files (e.g. `/run/secrets/token`). |
 | `--client-cert` | `INCUS_TEMPLATED_CLIENT_CERT` | | Path to an existing client TLS certificate (requires `--client-key`). |
 | `--client-key` | `INCUS_TEMPLATED_CLIENT_KEY` | | Path to the private key for `--client-cert`. |
-| `--restricted` | `INCUS_TEMPLATED_RESTRICTED` | `false` | Restrict enrolled certificate permissions to `--project`. |
+| `--restricted` | `INCUS_TEMPLATED_RESTRICTED` | `false` | Require the enrolled certificate to be restricted, and to cover `--project` and every target's project; the restriction is set on the trust token. |
 | `--remote` | `INCUS_REMOTE` | | Connect using an existing remote from Incus CLI configuration. |
 | `--use-remote` | `INCUS_TEMPLATED_USE_REMOTE` | `false` | Allow Incus CLI configuration files (`~/.config/incus`) to be used. |
 | `--project` | `INCUS_TEMPLATED_PROJECTS` | | Monitored Incus project(s). Can be repeated. If empty, monitors all visible projects. |
