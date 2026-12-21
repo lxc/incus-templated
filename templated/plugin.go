@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"maps"
+	"slices"
 	"text/template"
 
 	"github.com/lxc/incus-compose/iclient"
@@ -67,24 +68,25 @@ func (p *Plugin) Name() string {
 	return name
 }
 
+// instanceActions are the instance lifecycle actions this plugin monitors.
+var instanceActions = []string{
+	"instance-created",
+	"instance-started",
+	"instance-stopped",
+	"instance-shutdown",
+	"instance-restarted",
+	"instance-deleted",
+	"instance-updated",
+	"instance-renamed",
+	"instance-migrated",
+}
+
 // Wants declares which instance lifecycle actions this plugin monitors.
 func (p *Plugin) Wants() []iutil.Want {
 	enrichment := iutil.EnrichedInstance | iutil.EnrichedInstanceWithInterfaces
 
-	actions := []string{
-		"instance-created",
-		"instance-started",
-		"instance-stopped",
-		"instance-shutdown",
-		"instance-restarted",
-		"instance-deleted",
-		"instance-updated",
-		"instance-renamed",
-		"instance-migrated",
-	}
-
-	wants := make([]iutil.Want, 0, len(actions)+1)
-	for _, a := range actions {
+	wants := make([]iutil.Want, 0, len(instanceActions)+1)
+	for _, a := range instanceActions {
 		wants = append(wants, iutil.Want{
 			Action:   a,
 			Enrich:   enrichment,
@@ -180,6 +182,13 @@ func (p *Plugin) processEvent(ctx context.Context, ev *iutil.Event) {
 		p.chain = iutil.ChainWarm
 		p.reconcile(ctx)
 
+		return
+	}
+
+	// The source admits the union of every plugin's Wants, so project, network
+	// and profile actions wanted by others reach here and would be keyed as
+	// an instance of the same name.
+	if !slices.Contains(instanceActions, ev.Action()) {
 		return
 	}
 
