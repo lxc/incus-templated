@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -254,6 +255,24 @@ func (c *config) validate() (*mainActionArgs, error) {
 		ProjectDelay:      c.ProjectDelay,
 		ReadDelay:         c.ReadDelay,
 	}, nil
+}
+
+// trustProjects lists the projects the trusted certificate must cover: the
+// monitored ones and those the targets write into; a file target has no
+// instance, so its project is not written to.
+func (a *mainActionArgs) trustProjects() []string {
+	var projects []string
+
+	projects = append(projects, a.Projects...)
+	for _, t := range a.Targets {
+		if t.Instance != "" {
+			projects = append(projects, t.Project)
+		}
+	}
+
+	slices.Sort(projects)
+
+	return slices.Compact(projects)
 }
 
 func (a *mainActionArgs) endpoint() string {
