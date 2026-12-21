@@ -9,6 +9,8 @@ docs_dir: docs
 
 theme:
   name: material
+  logo: assets/containers.png
+  favicon: assets/containers.png
   palette:
     - scheme: default
       toggle:
