@@ -107,6 +107,46 @@ func TestPluginProcessEvent(t *testing.T) {
 	require.NotContains(t, p.instances, "default/web-1")
 }
 
+func TestPluginProcessEventIgnoresNonInstanceActions(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	now := time.Now()
+	ctx := context.Background()
+
+	tests := []struct {
+		action  string
+		name    string
+		oldName string
+	}{
+		{"project-updated", "app", ""},
+		{"project-deleted", "app", ""},
+		{"project-renamed", "other", "app"},
+		{"network-created", "app", ""},
+		{"network-deleted", "app", ""},
+		{"network-renamed", "other", "app"},
+		{"profile-updated", "app", ""},
+		{"profile-deleted", "app", ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.action, func(t *testing.T) {
+			p := New(logger, Config{
+				Targets: []Target{
+					{Label: "caddy", Project: "app", Instance: "caddy-ext", Path: "/config/Caddyfile", Text: listTmpl},
+				},
+			})
+
+			inst := iutil.NewInstance(true, "", map[string]string{
+				"user.label.caddy": "app.example.com",
+			}, nil, nil, nil)
+			p.processEvent(ctx, iutil.NewEvent(now, "instance-started", "app", "app", "").WithInstance(inst, true))
+			require.Contains(t, p.instances, "app/app")
+
+			p.processEvent(ctx, iutil.NewEvent(now, tt.action, "app", tt.name, tt.oldName))
+			require.Contains(t, p.instances, "app/app")
+		})
+	}
+}
+
 func TestPluginRunContextCancel(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	p := New(logger, Config{})

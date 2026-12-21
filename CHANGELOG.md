@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A project, network or profile event no longer drops the route of an instance
+  that shares its name, such as `incus project set app ...` dropping instance
+  `app` in project `app`. (by @tallica)
 - `--restricted` now checks the certificate Incus trusts, and refuses to start
   when it is not restricted to `--project` and every target's project. Incus
   takes the restriction from the trust token
