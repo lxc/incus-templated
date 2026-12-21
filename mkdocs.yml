@@ -1,0 +1,53 @@
+site_name: incus-templated
+site_url: https://incus-compose.org/templated/
+site_description: >-
+  Render any config file from Incus instance labels and deploy on every change -
+  Caddy, Nginx, HAProxy, Traefik, Prometheus file_sd, DNS zones and more.
+repo_url: https://github.com/lxc/incus-templated
+
+docs_dir: docs
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.indexes
+    - navigation.top
+    - search.suggest
+    - content.code.copy
+
+markdown_extensions:
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - Configuration Reference: configuration.md
+  - Deployment & Operations: deployment.md
+  - Labels & Routing: labels.md
+  - Templates: templates.md
+  - Examples:
+      - Examples: examples/index.md
+      - Caddy: examples/caddy.md
+      - Prometheus: examples/prometheus.md
+  - Architecture & Security: architecture.md
+  - Developer:
+      - Developer: developer/index.md
+      - Testing: developer/testing.md

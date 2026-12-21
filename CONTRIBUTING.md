@@ -42,7 +42,7 @@ Follow the [Go proverbs](https://go-proverbs.github.io/).
 ## Architecture and design rules
 
 Its core design principles are documented in
-[docs/root/architecture.md](docs/root/architecture.md).
+[docs/architecture.md](docs/architecture.md).
 
 Read the documentation in your own checkout, not the published site: `docs/` is
 part of the repository, and a feature branch may carry a version of it that the site does
@@ -263,7 +263,7 @@ Ensure".
 ## Testing
 
 Tiers, fixtures, coverage, and how to drive the CLI from a test are documented
-in [docs/root/developer/testing.md](docs/root/developer/testing.md). Read it
+in [docs/developer/testing.md](docs/developer/testing.md). Read it
 before writing a test.
 
 One policy rather than a technique, so it lives here: **do not add mocks.** A

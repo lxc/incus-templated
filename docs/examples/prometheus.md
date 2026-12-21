@@ -1,16 +1,3 @@
----
-description: Prometheus file_sd scrape targets generated from Incus instance labels, written into Prometheus's own volume.
-editor: markdown
-published: true
-title: Prometheus
-leafwiki_id: O3n1H3Z3t
-leafwiki_title: Prometheus
-leafwiki_created_at: "2026-11-15T14:46:23Z"
-leafwiki_updated_at: "2026-11-15T14:46:23Z"
-leafwiki_creator_id: system
-leafwiki_last_author_id: system
----
-
 # Prometheus
 
 Prometheus discovers scrape targets from JSON files with
@@ -107,7 +94,7 @@ volumes:
 
 `prom-sd` is a named volume, so incus-templated writes the file straight into it
 over SFTP, and Prometheus has it from its first start. See
-[Architecture](/architecture).
+[Architecture](../architecture.md).
 
 ## `config.yaml`
 
@@ -148,11 +135,11 @@ targets:
 
 `.Labels.port` is the `prom.port` label with the `prom.` prefix cut. `location`
 is the cluster member the exporter runs on, `none` on a standalone server. See
-[Templates](/templates#template-data) for everything an instance carries.
+[Templates](../templates.md#template-data) for everything an instance carries.
 
 ## Run it
 
-Mint a trust token (see [Getting Started](/getting-started)),
+Mint a trust token (see [Getting Started](../getting-started.md)),
 then:
 
 ```bash

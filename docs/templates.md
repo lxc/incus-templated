@@ -1,16 +1,3 @@
----
-description: Go template data and funcs for rendering Nginx, HAProxy, Prometheus file_sd, DNS zones, and the built-in Caddy preset from Incus instance labels.
-editor: markdown
-published: true
-title: Templates
-leafwiki_id: ICZjDP_vg
-leafwiki_title: Templates
-leafwiki_created_at: "2026-09-15T22:05:21Z"
-leafwiki_updated_at: "2026-09-15T22:05:21Z"
-leafwiki_creator_id: system
-leafwiki_last_author_id: system
----
-
 # Templates
 
 Every target renders one Go [`text/template`](https://pkg.go.dev/text/template) into one file - whether a Caddyfile, Nginx upstream config, HAProxy backend file, Traefik dynamic config, Prometheus `file_sd` JSON, or a CoreDNS/BIND zone file. A target names its template with `template=<file>` (resolved against `--templates-dir` unless absolute) or takes one from a preset (`preset=caddy`). A target's own template file is read once at startup; Caddy per-vhost templates are re-read from disk on every render, so edits to them apply on the next event.
@@ -66,7 +53,7 @@ Caddy per-vhost templates get `json`, `join`, `split` and `required` too.
 
 ### Prometheus `file_sd`
 
-Prometheus watches the file itself, so the target needs no commands. [Examples](/examples/prometheus) has the complete stack, with Prometheus reading the file from its own volume:
+Prometheus watches the file itself, so the target needs no commands. [Examples](examples/prometheus.md) has the complete stack, with Prometheus reading the file from its own volume:
 
 ```bash
 incus-templated run --templates-dir /etc/incus-templated/templates \
@@ -121,7 +108,7 @@ Without `required`, an instance on a member with no flag would render `reverse_p
 
 ## Caddy Preset
 
-`preset=caddy` renders this template (see [Configuration](configuration#presets) for the commands it sets):
+`preset=caddy` renders this template (see [Configuration](configuration.md#presets) for the commands it sets):
 
 ```caddyfile
 {
@@ -133,7 +120,7 @@ Without `required`, an instance on a member with no flag would render `reverse_p
 {{- end }}
 ```
 
-`vhosts .` reads the target's instances with the [label rules](labels): domains, `upstream=`, `network=`, `redir=`, redirection domains, structured `.N.` routes, and load balancing across instances sharing a domain. `vhost` renders one site block with the block's own `template=` or the default below.
+`vhosts .` reads the target's instances with the [label rules](labels.md): domains, `upstream=`, `network=`, `redir=`, redirection domains, structured `.N.` routes, and load balancing across instances sharing a domain. `vhost` renders one site block with the block's own `template=` or the default below.
 
 To change the global options block, copy the template above into your own file and point the target at it: `--target edge,preset=caddy,instance=caddy,project=default,template=edge.caddyfile`. The preset still provides the commands.
 

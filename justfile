@@ -12,6 +12,7 @@ set positional-arguments
 import 'just/mod.just'
 import 'just/test.just'
 import 'just/build.just'
+import 'just/docs.just'
 
 [private]
 default:

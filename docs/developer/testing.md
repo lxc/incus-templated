@@ -1,16 +1,3 @@
----
-description: The local and end-to-end test tiers, running against a real Incus, logs and coverage.
-editor: markdown
-published: true
-title: Testing
-leafwiki_id: 8o5vnjSg6
-leafwiki_title: Testing
-leafwiki_created_at: "2026-11-15T15:10:00Z"
-leafwiki_updated_at: "2026-11-15T15:10:00Z"
-leafwiki_creator_id: system
-leafwiki_last_author_id: system
----
-
 # Testing
 
 Tests sit next to the code they test, in the same package (`templated`,

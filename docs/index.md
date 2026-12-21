@@ -1,21 +1,8 @@
----
-description: Render any config file from Incus instance labels and deploy on every change - Caddy, Nginx, HAProxy, Traefik, Prometheus file_sd, DNS zones and more.
-editor: markdown
-published: true
-tags: []
-title: incus-templated
-leafwiki_id: frWCDE_vR
-leafwiki_title: incus-templated
-leafwiki_created_at: "2026-09-15T22:05:21Z"
-leafwiki_updated_at: "2026-09-15T22:23:42Z"
-leafwiki_creator_id: system
-leafwiki_last_author_id: zyZjvP_vg
----
 # incus-templated
 
 Config files that follow your [Incus](https://linuxcontainers.org/incus/) instances: a Go template per target, re-rendered and deployed on every instance lifecycle event.
 
-`incus-templated` watches your Incus fleet via the `ievent` stream, renders any Go template from instance labels in real time, checks the result with your own format and validate commands, and deploys it directly into persistent storage volumes via Incus SFTP or onto the local filesystem. The built-in Caddy preset does this for Caddyfiles, as shown below; [Prometheus `file_sd`](/examples/prometheus) needs only a template, and [Templates](/templates) covers Nginx, HAProxy, Traefik, Envoy, CoreDNS/BIND DNS zones, or any other service configured from files.
+`incus-templated` watches your Incus fleet via the `ievent` stream, renders any Go template from instance labels in real time, checks the result with your own format and validate commands, and deploys it directly into persistent storage volumes via Incus SFTP or onto the local filesystem. The built-in Caddy preset does this for Caddyfiles, as shown below; [Prometheus `file_sd`](examples/prometheus.md) needs only a template, and [Templates](templates.md) covers Nginx, HAProxy, Traefik, Envoy, CoreDNS/BIND DNS zones, or any other service configured from files.
 
 ```mermaid
 flowchart TD
@@ -92,10 +79,10 @@ When you scale, stop, start, or rename instances, Caddy reloads within milliseco
 
 ## Documentation Navigation
 
-- [Getting Started](/getting-started) - Prerequisites, installation, and first deployment
-- [Architecture & Security](/architecture) - Process isolation, volume resolution, and concurrency model
-- [Configuration Reference](/configuration) - Targets, presets, the config file, CLI flags, environment variables, and HTTP endpoints
-- [Labels & Routing](/labels) - Generic instance label matching, IPv4 resolution, and the Caddy preset's label reference
-- [Templates](/templates) - Template data and funcs, the Caddy preset, and per-vhost templates
-- [Examples](/examples) - Complete stacks for Caddy and Prometheus
-- [Deployment & Operations](/deployment) - Production compose stacks, reboot survival, and troubleshooting
+- [Getting Started](getting-started.md) - Prerequisites, installation, and first deployment
+- [Architecture & Security](architecture.md) - Process isolation, volume resolution, and concurrency model
+- [Configuration Reference](configuration.md) - Targets, presets, the config file, CLI flags, environment variables, and HTTP endpoints
+- [Labels & Routing](labels.md) - Generic instance label matching, IPv4 resolution, and the Caddy preset's label reference
+- [Templates](templates.md) - Template data and funcs, the Caddy preset, and per-vhost templates
+- [Examples](examples/index.md) - Complete stacks for Caddy and Prometheus
+- [Deployment & Operations](deployment.md) - Production compose stacks, reboot survival, and troubleshooting

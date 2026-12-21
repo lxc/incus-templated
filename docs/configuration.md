@@ -1,16 +1,3 @@
----
-description: Complete specification of CLI flags, canonical environment variables, and authentication options.
-editor: markdown
-published: true
-title: Configuration Reference
-leafwiki_id: fXWCvE_vR
-leafwiki_title: Configuration Reference
-leafwiki_created_at: "2026-09-15T22:05:21Z"
-leafwiki_updated_at: "2026-09-15T22:05:21Z"
-leafwiki_creator_id: system
-leafwiki_last_author_id: system
----
-
 # Configuration Reference
 
 `incus-templated` is configured via command-line flags or environment variables, and optionally a YAML file (`--config`) for targets.
@@ -78,7 +65,7 @@ A failed step is retried with backoff, up to 10 attempts.
 
 | Field | Value |
 |---|---|
-| template | the built-in [Caddy template](templates#caddy-preset) |
+| template | the built-in [Caddy template](templates.md#caddy-preset) |
 | path | `/config/Caddyfile` (instance targets only; local targets must set `path=`) |
 | format | `caddy fmt --overwrite {staging}` |
 | validate | `caddy validate --config {staging}` |
@@ -203,7 +190,7 @@ When `--http-address` is configured (default `:9153`), `incus-templated` serves 
 - Available when `--metrics` is set to `true`.
 - Each target is labeled with the file it writes (`target="os:/etc/caddy/Caddyfile"`, or `target="<project>/<instance>:<path>"`):
   - `templated_render_failed{target}`: `1` while the target fails to render, so its live file is held as it was. A render that succeeds and then fails to deploy reads `0`; that failure is only logged.
-  - `templated_render_instances_left_out{target}`: instances left out of the target's last render because they fail to render on their own. See [Templates](templates#template-data).
+  - `templated_render_instances_left_out{target}`: instances left out of the target's last render because they fail to render on their own. See [Templates](templates.md#template-data).
 - Also serves the enricher's gauges and the Go runtime metrics.
 
 ### `/debug/pprof/` (Profiling)

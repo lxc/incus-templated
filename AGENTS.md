@@ -127,7 +127,7 @@ depends on the CLI framework.
 This project's testing model differs from the org default, so the org testing
 rules do not apply here. Follow this repo's own rules in
 [CONTRIBUTING.md](CONTRIBUTING.md) and
-[docs/root/developer/testing.md](docs/root/developer/testing.md).
+[docs/developer/testing.md](docs/developer/testing.md).
 
 ## Working in this repo
 

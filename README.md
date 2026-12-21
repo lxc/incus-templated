@@ -207,7 +207,7 @@ incus-templated run \
 
 ## Beyond Caddy (`--config`)
 
-For a full multi-target Caddy deployment (split external/internal Caddy instances, shared Let's Encrypt certificates, custom target templates, and per-vhost templates), see the [Caddy example](https://templated.incus-compose.org/examples/caddy).
+For a full multi-target Caddy deployment (split external/internal Caddy instances, shared Let's Encrypt certificates, custom target templates, and per-vhost templates), see the [Caddy example](https://incus-compose.org/templated/examples/caddy/).
 
 Use `--config` (or `INCUS_TEMPLATED_CONFIG`) to declare multiple targets and command lists in YAML. Any consumer works - Prometheus `file_sd` watches the file itself and needs no commands:
 
@@ -235,7 +235,7 @@ targets:
     reload: [systemctl, reload, haproxy]
 ```
 
-See the full [Prometheus `file_sd` example](https://templated.incus-compose.org/examples/prometheus) and [Templates](https://templated.incus-compose.org/templates) guide for template data, funcs, and cluster member routing.
+See the full [Prometheus `file_sd` example](https://incus-compose.org/templated/examples/prometheus/) and [Templates](https://incus-compose.org/templated/templates/) guide for template data, funcs, and cluster member routing.
 
 ---
 
@@ -270,15 +270,15 @@ For multi-route or cleaner compose definitions, use indexed keys `<label>.<n>.*`
 
 ## Documentation
 
-Full documentation is available at [templated.incus-compose.org](https://templated.incus-compose.org):
+Full documentation is available at [incus-compose.org/templated](https://incus-compose.org/templated/):
 
-- **[Getting Started](https://templated.incus-compose.org/getting-started)** - Installation, prerequisites, and first deployment
-- **[Architecture & Security](https://templated.incus-compose.org/architecture)** - Process isolation, volume resolution, and concurrency model
-- **[Configuration Reference](https://templated.incus-compose.org/configuration)** - Targets, presets, the YAML config file, canonical `INCUS_TEMPLATED_*` environment variables, and HTTP endpoints
-- **[Labels & Routing](https://templated.incus-compose.org/labels)** - Generic instance label matching, IPv4 resolution, and Caddy compressed/structured label specifications
-- **[Templates](https://templated.incus-compose.org/templates)** - Template data, funcs, Prometheus and cluster examples, and the Caddy preset
-- **[Examples](https://templated.incus-compose.org/examples)** - Complete stacks for the Caddy preset and Prometheus `file_sd`
-- **[Deployment & Operations](https://templated.incus-compose.org/deployment)** - Production compose stacks, reboot survival, and troubleshooting
+- **[Getting Started](https://incus-compose.org/templated/getting-started/)** - Installation, prerequisites, and first deployment
+- **[Architecture & Security](https://incus-compose.org/templated/architecture/)** - Process isolation, volume resolution, and concurrency model
+- **[Configuration Reference](https://incus-compose.org/templated/configuration/)** - Targets, presets, the YAML config file, canonical `INCUS_TEMPLATED_*` environment variables, and HTTP endpoints
+- **[Labels & Routing](https://incus-compose.org/templated/labels/)** - Generic instance label matching, IPv4 resolution, and Caddy compressed/structured label specifications
+- **[Templates](https://incus-compose.org/templated/templates/)** - Template data, funcs, Prometheus and cluster examples, and the Caddy preset
+- **[Examples](https://incus-compose.org/templated/examples/)** - Complete stacks for the Caddy preset and Prometheus `file_sd`
+- **[Deployment & Operations](https://incus-compose.org/templated/deployment/)** - Production compose stacks, reboot survival, and troubleshooting
 
 ---
 

@@ -1,16 +1,3 @@
----
-description: How Incus instance labels feed any target template (Caddy, Nginx, HAProxy, Traefik, Prometheus file_sd, DNS zones), plus the built-in Caddy preset reference.
-editor: markdown
-published: true
-title: Labels & Routing
-leafwiki_id: erZCvElDR
-leafwiki_title: Labels & Routing
-leafwiki_created_at: "2026-09-15T22:05:21Z"
-leafwiki_updated_at: "2026-09-15T22:05:21Z"
-leafwiki_creator_id: system
-leafwiki_last_author_id: system
----
-
 # Labels & Routing
 
 `incus-templated` selects running Incus containers and virtual machines by their labels and passes them into any Go template. That can drive anything you can render into a config file and optionally format, validate, and reload - reverse proxies and load balancers (Caddy, Nginx, HAProxy, Traefik, Envoy, Varnish), monitoring discovery (Prometheus `file_sd`, Blackbox Exporter), DNS servers (CoreDNS, BIND, PowerDNS, dnsmasq), or custom services.
@@ -21,7 +8,7 @@ The first part of this page covers how labels work for **any** target template. 
 
 ## How Labels Work (Any Target)
 
-Every target binds to one label prefix via `--target <label>,...` or `label:` in `--config` (see [Configuration](/configuration#targets)):
+Every target binds to one label prefix via `--target <label>,...` or `label:` in `--config` (see [Configuration](configuration.md#targets)):
 
 ```bash
 # Built-in Caddy preset (container or local OS)
@@ -68,7 +55,7 @@ services:
       lb.weight: "10"
 ```
 
-Inside the template, `.Label` holds the root value (`"node"`), `.Labels` holds every sub-key with `<label>.` stripped (`{{ .Labels.port }}`, `{{ .Labels.weight }}`), and `.Config`, `.Devices`, `.Interfaces`, `.Location`, and `.IPv4` expose the rest of the instance metadata. See [Templates](/templates) for the full template data model and funcs.
+Inside the template, `.Label` holds the root value (`"node"`), `.Labels` holds every sub-key with `<label>.` stripped (`{{ .Labels.port }}`, `{{ .Labels.weight }}`), and `.Config`, `.Devices`, `.Interfaces`, `.Location`, and `.IPv4` expose the rest of the instance metadata. See [Templates](templates.md) for the full template data model and funcs.
 
 ---
 
@@ -285,6 +272,6 @@ services:
 
 ## Next Steps
 
-- Write templates for any service or customize Caddy blocks in [Templates](/templates).
-- See a full non-Caddy stack in the [Prometheus Example](/examples/prometheus).
-- See structured labels and multiple Caddy targets in the [Caddy Example](/examples/caddy).
+- Write templates for any service or customize Caddy blocks in [Templates](templates.md).
+- See a full non-Caddy stack in the [Prometheus Example](examples/prometheus.md).
+- See structured labels and multiple Caddy targets in the [Caddy Example](examples/caddy.md).

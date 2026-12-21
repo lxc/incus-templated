@@ -1,16 +1,3 @@
----
-description: Production deployment guide, volume setup, container reboot persistence, and troubleshooting.
-editor: markdown
-published: true
-title: Deployment & Operations
-leafwiki_id: eXZjvElvg
-leafwiki_title: Deployment & Operations
-leafwiki_created_at: "2026-09-15T22:05:21Z"
-leafwiki_updated_at: "2026-09-15T22:05:21Z"
-leafwiki_creator_id: system
-leafwiki_last_author_id: system
----
-
 # Deployment & Operations
 
 This guide covers operational practices for running `incus-templated` in production environments.
