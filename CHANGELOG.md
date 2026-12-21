@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every command, `version` included, no longer logs a `GOMEMLIMIT` error on
   systems without cgroups such as macOS; the daemon sets the limit at startup
   and warns only on a real failure. (by @tallica)
+- A Caddy route, or any template reading an instance's IPv4, no longer stays
+  empty when the instance's IPv6 address arrives before its IPv4 lease, for
+  example after `incus move --target` on an OVN network. Fixes #9.
+  (by @tallica)
 
 ## [v1.0.0-beta.2] - 2026-11-29
 

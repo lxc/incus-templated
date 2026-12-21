@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/KimMachineGun/automemlimit v1.0.2
 	github.com/avast/retry-go/v5 v5.1.1
-	github.com/lxc/incus-compose v1.4.3-0.20261219084525-bf8e16c62fe8
+	github.com/lxc/incus-compose v1.4.3-0.20261221201949-e3ff4e11e293
 	github.com/lxc/incus/v7 v7.8.0
 	github.com/pkg/sftp v1.13.13
 	github.com/prometheus/client_golang v1.25.0
