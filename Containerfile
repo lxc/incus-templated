@@ -1,4 +1,4 @@
-ARG GO_VERSION=1.27.4-alpine3.24
+ARG GO_VERSION=1.27.5-alpine3.24
 ARG BASE=docker.io/library/busybox:glibc
 
 FROM docker.io/library/golang:${GO_VERSION} AS build

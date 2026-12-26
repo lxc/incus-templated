@@ -31,7 +31,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version-file: go.mod
+          go-version: "1.27.x"
+          check-latest: true
           cache: false
 
       - name: Set up Just
