@@ -1,7 +1,7 @@
 # incus-templated
 
 [![CI](https://github.com/lxc/incus-templated/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/lxc/incus-templated/actions)
-[![Coverage 91%](https://img.shields.io/badge/coverage-91%25-brightgreen)](https://github.com/lxc/incus-templated/actions)
+[![Coverage 80%](https://img.shields.io/badge/coverage-91%25-brightgreen)](https://github.com/lxc/incus-templated/actions)
 [![License Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 Render any Go template from [Incus](https://linuxcontainers.org/incus/) instance labels and deploy it on every instance lifecycle event via `ievent`, with optional `format`, `validate`, and `reload` steps. A [Caddy](https://caddyserver.com/) reverse proxy preset ships built in; Nginx, HAProxy, Traefik, Envoy, Prometheus `file_sd`, CoreDNS or BIND DNS zones, and any other file-configured service are a template away.
@@ -247,24 +247,24 @@ For the built-in Caddy preset bound to prefix `edge` (`--target edge,preset=cadd
 
 ### Compressed Format
 
-| Label in `compose.yaml` | Description |
-| --- | --- |
-| `edge` | **(Required)** Domain name(s) with optional flags (e.g. `,upstream=8080`, `,network=incusbr0`, `,redir=https://new.com{uri}`, `,template=custom.caddyfile`, or custom flags like `,resolvers='1.1.1.1 1.0.0.1'`). Separate multiple domains with spaces. |
-| `edge.redirs` | Alternate redirection domain(s) mapping to the primary domain (e.g. `www.example.com,uri old.example.com,no-uri` or `,template=redir.caddyfile`). |
-| `edge.service` | Custom service name override (defaults to `user.incus-compose.service`). |
+| Label in `compose.yaml` | Description                                                                                                                                                                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `edge`                  | **(Required)** Domain name(s) with optional flags (e.g. `,upstream=8080`, `,network=incusbr0`, `,redir=https://new.com{uri}`, `,template=custom.caddyfile`, or custom flags like `,resolvers='1.1.1.1 1.0.0.1'`). Separate multiple domains with spaces. |
+| `edge.redirs`           | Alternate redirection domain(s) mapping to the primary domain (e.g. `www.example.com,uri old.example.com,no-uri` or `,template=redir.caddyfile`).                                                                                                        |
+| `edge.service`          | Custom service name override (defaults to `user.incus-compose.service`).                                                                                                                                                                                 |
 
 ### Structured Format
 
 For multi-route or cleaner compose definitions, use indexed keys `<label>.<n>.*` (do not mix compressed and structured formats for the same target label on one instance):
 
-| Label in `compose.yaml` | Description |
-| --- | --- |
-| `edge.<n>.domain` | **(Required)** Domain name(s) for route `<n>`. |
-| `edge.<n>.upstream` | Upstream port (e.g. `8080`) or `host:port`. |
-| `edge.<n>.template` | Per-vhost template file or inline template for route `<n>`. |
-| `edge.<n>.network` | Network interface name for IPv4 resolution. |
-| `edge.<n>.redir` | Canonical redirect target instead of an upstream. |
-| `edge.<n>.redirs.<m>` | Alias redirect domain with optional `,uri`, `,no-uri`, or `,template=<file>`. |
+| Label in `compose.yaml` | Description                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `edge.<n>.domain`       | **(Required)** Domain name(s) for route `<n>`.                                |
+| `edge.<n>.upstream`     | Upstream port (e.g. `8080`) or `host:port`.                                   |
+| `edge.<n>.template`     | Per-vhost template file or inline template for route `<n>`.                   |
+| `edge.<n>.network`      | Network interface name for IPv4 resolution.                                   |
+| `edge.<n>.redir`        | Canonical redirect target instead of an upstream.                             |
+| `edge.<n>.redirs.<m>`   | Alias redirect domain with optional `,uri`, `,no-uri`, or `,template=<file>`. |
 
 ---
 
