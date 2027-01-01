@@ -5,12 +5,12 @@ go 1.26.11
 require (
 	github.com/KimMachineGun/automemlimit v1.0.2
 	github.com/avast/retry-go/v5 v5.1.1
-	github.com/lxc/incus-compose v1.5.2
+	github.com/lxc/incus-compose v1.5.3
 	github.com/lxc/incus/v7 v7.8.0
 	github.com/pkg/sftp v1.13.13
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
-	github.com/urfave/cli/v3 v3.16.3
+	github.com/urfave/cli/v3 v3.17.1
 	go.uber.org/automaxprocs v1.6.0
 	go.yaml.in/yaml/v3 v3.0.6
 )

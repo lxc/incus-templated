@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestResolveVolume(t *testing.T) {
@@ -59,6 +60,22 @@ func TestResolveVolume(t *testing.T) {
 		assert.Equal(t, "nvme", vol.pool)
 		assert.Equal(t, "caddy-vol", vol.name)
 		assert.Equal(t, "/etc/caddy", vol.mountPath)
+	})
+
+	t.Run("nested mounts resolve to the deepest", func(t *testing.T) {
+		devices := map[string]map[string]string{
+			"etc":   {"type": "disk", "path": "/etc", "pool": "default", "source": "etc-vol"},
+			"caddy": {"type": "disk", "path": "/etc/caddy", "pool": "default", "source": "caddy-vol"},
+			"sites": {"type": "disk", "path": "/etc/caddy/sites", "pool": "default", "source": "sites-vol"},
+		}
+
+		// Map order is random; one lookup can pass by luck.
+		for range 100 {
+			vol := resolveVolume(devices, "/etc/caddy/Caddyfile")
+			require.NotNil(t, vol)
+			require.Equal(t, "caddy-vol", vol.name)
+			require.Equal(t, "/etc/caddy", vol.mountPath)
+		}
 	})
 
 	t.Run("disk mounted at different path", func(t *testing.T) {

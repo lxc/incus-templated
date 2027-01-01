@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v1.0.1] - 2027-01-01
 
 ### Added
 
@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instance in the file that long after it stops or is deleted, so recreating a
   container no longer drops its domain from Caddy and fails TLS handshakes in
   between. Off by default. (by @jochumdev)
+
+### Fixed
+
+- `upstream=none` and `upstream=false` in a compressed Caddy label omit
+  `reverse_proxy`, as they do in structured labels. They rendered
+  `reverse_proxy <ip>:none`, which Caddy rejects, holding back every change to
+  the Caddyfile. (by @jochumdev)
+- A target below nested volume mounts, such as `/etc` and `/etc/caddy`, is
+  written to the innermost volume; it could land in the outer one, where the
+  service never saw it. (by @jochumdev)
 
 ## [v1.0.0] - 2026-12-27
 

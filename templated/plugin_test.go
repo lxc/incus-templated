@@ -730,7 +730,8 @@ func TestPluginRemoveDelay(t *testing.T) {
 		require.Eventually(t, holds(now, ""), 5*time.Second, 5*time.Millisecond)
 
 		p.Handle(started("new.test"))
-		require.Eventually(t, holds(delayed, "new.test\n"), 5*time.Second, 5*time.Millisecond, "the new instance replaces the kept one")
+		require.Eventually(t, func() bool { return !holds(delayed, "app.test\n")() }, 5*time.Second, 5*time.Millisecond)
+		require.True(t, holds(delayed, "new.test\n")(), "the new instance replaces the kept one at once")
 		require.Never(t, func() bool { return !holds(delayed, "new.test\n")() }, 2*delay, 5*time.Millisecond, "the old expiry does not drop the new instance")
 	})
 

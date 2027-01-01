@@ -1,7 +1,7 @@
 # incus-templated
 
 [![CI](https://github.com/lxc/incus-templated/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/lxc/incus-templated/actions)
-[![Coverage 80%](https://img.shields.io/badge/coverage-91%25-brightgreen)](https://github.com/lxc/incus-templated/actions)
+[![Coverage](https://img.shields.io/badge/coverage-91%25-brightgreen)](https://github.com/lxc/incus-templated/actions)
 [![License Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 Render any Go template from [Incus](https://linuxcontainers.org/incus/) instance labels and deploy it on every instance lifecycle event via `ievent`, with optional `format`, `validate`, and `reload` steps. A [Caddy](https://caddyserver.com/) reverse proxy preset ships built in; Nginx, HAProxy, Traefik, Envoy, Prometheus `file_sd`, CoreDNS or BIND DNS zones, and any other file-configured service are a template away.
@@ -129,7 +129,7 @@ services:
       retries: 12
 
   incus-templated:
-    image: ghcr.io/lxc/incus-templated/incus-templated:1.0.0-beta.2
+    image: ghcr.io/lxc/incus-templated/incus-templated:1.0.1
     restart: unless-stopped
     depends_on:
       caddy:
@@ -172,10 +172,10 @@ services:
   web:
     image: docker.io/library/nginx:alpine
     labels:
-      edge: "web.example.test,upstream=80"
+      edge: "http://web.example.test,upstream=80"
 ```
 
-Deploy the service and test the route:
+The `http://` prefix keeps this test on plain HTTP; with a bare domain, Caddy obtains a certificate and redirects HTTP to HTTPS. Deploy the service and test the route on the Incus host:
 
 ```bash
 incus-compose up -d web
@@ -262,7 +262,7 @@ For multi-route or cleaner compose definitions, use indexed keys `<label>.<n>.*`
 | `edge.<n>.domain`       | **(Required)** Domain name(s) for route `<n>`.                                |
 | `edge.<n>.upstream`     | Upstream port (e.g. `8080`) or `host:port`.                                   |
 | `edge.<n>.template`     | Per-vhost template file or inline template for route `<n>`.                   |
-| `edge.<n>.network`      | Network interface name for IPv4 resolution.                                   |
+| `edge.<n>.network`      | Incus network to take the instance's IPv4 address from.                       |
 | `edge.<n>.redir`        | Canonical redirect target instead of an upstream.                             |
 | `edge.<n>.redirs.<m>`   | Alias redirect domain with optional `,uri`, `,no-uri`, or `,template=<file>`. |
 
@@ -278,7 +278,7 @@ Full documentation is available at [incus-compose.org/templated](https://incus-c
 - **[Labels & Routing](https://incus-compose.org/templated/labels/)** - Generic instance label matching, IPv4 resolution, and Caddy compressed/structured label specifications
 - **[Templates](https://incus-compose.org/templated/templates/)** - Template data, funcs, Prometheus and cluster examples, and the Caddy preset
 - **[Examples](https://incus-compose.org/templated/examples/)** - Complete stacks for the Caddy preset and Prometheus `file_sd`
-- **[Deployment & Operations](https://incus-compose.org/templated/deployment/)** - Production compose stacks, reboot survival, and troubleshooting
+- **[Deployment & Operations](https://incus-compose.org/templated/deployment/)** - Hardening, reboot behavior, and troubleshooting
 
 ---
 

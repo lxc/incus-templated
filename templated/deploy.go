@@ -23,12 +23,15 @@ type volumeTarget struct {
 	mountPath string
 }
 
+// resolveVolume finds the volume holding path: of nested mounts, the deepest, which hides the others there.
 func resolveVolume(devices map[string]map[string]string, path string) *volumeTarget {
 	if len(devices) == 0 {
 		return nil
 	}
 
 	dir := filepath.Dir(path)
+
+	var vol *volumeTarget
 
 	for _, dev := range devices {
 		if dev["type"] != "disk" {
@@ -44,7 +47,11 @@ func resolveVolume(devices map[string]map[string]string, path string) *volumeTar
 		}
 
 		if mountPath == dir || mountPath == path || strings.HasPrefix(path, strings.TrimSuffix(mountPath, "/")+"/") {
-			return &volumeTarget{
+			if vol != nil && len(vol.mountPath) >= len(mountPath) {
+				continue
+			}
+
+			vol = &volumeTarget{
 				pool:      pool,
 				name:      source,
 				mountPath: mountPath,
@@ -52,7 +59,7 @@ func resolveVolume(devices map[string]map[string]string, path string) *volumeTar
 		}
 	}
 
-	return nil
+	return vol
 }
 
 // expand substitutes {staging} and {path} in each argument of a command.

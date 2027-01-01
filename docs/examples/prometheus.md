@@ -52,7 +52,7 @@ services:
       prom.port: "9100"
 
   incus-templated:
-    image: ghcr.io/lxc/incus-templated/incus-templated:1.0.0-beta.2
+    image: ghcr.io/lxc/incus-templated/incus-templated:1.0.1
     container_name: incus-templated
     restart: unless-stopped
     environment:
@@ -139,8 +139,9 @@ is the cluster member the exporter runs on, `none` on a standalone server. See
 
 ## Run it
 
-Mint a trust token (see [Getting Started](../getting-started.md)),
-then:
+Create a trust token (see
+[Getting Started](../getting-started.md#step-1-create-a-trust-token)) and start
+the stack:
 
 ```bash
 echo "INCUS_TOKEN=$(incus config trust add --quiet incus-templated)" > .env

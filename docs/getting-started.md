@@ -1,37 +1,34 @@
 # Getting Started
 
-This guide walks through deploying Caddy alongside `incus-templated` on Incus using `incus-compose`.
+This guide deploys Caddy and `incus-templated` on Incus with `incus-compose`, then routes a first application through it.
 
 ---
 
 ## Prerequisites
 
-1. **Incus Server**: Running Incus 7.0+.
-2. **Storage Volume for Caddy**: Caddy requires a persistent storage volume mounted to `/config` to preserve configuration across reboots and recreations.
+- **Incus**, listening on the network. Check with `incus config get core.https_address`; if it is empty, run `incus config set core.https_address=:8443`.
+- **`incus-compose`**. Its [Getting Started](https://incus-compose.org/compose/getting-started/) covers installation and the Incus versions it supports.
 
 ---
 
-## Step 1: Generate an Incus Trust Token
+## Step 1: Create a Trust Token
 
-`incus-templated` communicates with the Incus daemon over HTTPS. You can enroll it using a one-time trust token:
-
-```bash
-incus config trust add incus-templated
-```
-
-Incus outputs a trust token (e.g. `eyJzZXJ2ZXJfbmFtZSI6...`). Save this token into a `.env` file in the same directory as your `compose.yaml`:
+`incus-templated` talks to Incus over HTTPS and enrolls itself with a one-time trust token. Write the token and your Incus address into a `.env` file next to your `compose.yaml`:
 
 ```bash
-echo "INCUS_TOKEN=eyJzZXJ2ZXJfbmFtZSI6..." > .env
+echo "INCUS_TOKEN=$(incus config trust add --quiet incus-templated)" > .env
+echo "INCUS_TEMPLATED_INCUS=https://10.0.1.1:8443" >> .env
 ```
 
-`incus-compose` automatically loads `.env` files and injects secrets into the stack without requiring `--os-env`.
+Replace `10.0.1.1` with an address of the Incus server that containers can reach, such as the bridge address. `incus-compose` loads `.env` automatically.
+
+This token gives full access to Incus. To limit it to some projects, see [Restrict the Certificate](deployment.md#restrict-the-certificate).
 
 ---
 
 ## Step 2: Define `compose.yaml`
 
-Create a `compose.yaml` file defining the Caddy proxy and `incus-templated` (`name: default` pins the Incus project, matching `project=default` in the target):
+`name: default` sets the Incus project, matching `project=default` in the target. `incus-compose` names instances `<service>-<n>`, so the `caddy` service becomes the instance `caddy-1`.
 
 ```yaml
 name: default
@@ -55,18 +52,14 @@ services:
       retries: 12
 
   incus-templated:
-    image: ghcr.io/lxc/incus-templated/incus-templated:1.0.0-beta.2
+    image: ghcr.io/lxc/incus-templated/incus-templated:1.0.1
     restart: unless-stopped
     depends_on:
       caddy:
         condition: service_healthy
-    # ports:
-    #   - "9153:9153"
     environment:
-      INCUS_TEMPLATED_INCUS: "${INCUS_TEMPLATED_INCUS:-https://10.0.1.1:8443}"
-      INCUS_TEMPLATED_DATA_DIR: /var/lib/incus-templated
+      INCUS_TEMPLATED_INCUS: "${INCUS_TEMPLATED_INCUS}"
       INCUS_TEMPLATED_TARGETS: "edge,preset=caddy,instance=caddy-1,project=default"
-      INCUS_TEMPLATED_HTTP_ADDRESS: ":9153"
       INCUS_TEMPLATED_LOG: "INFO"
     secrets:
       - token
@@ -83,83 +76,82 @@ volumes:
   incus-templated:
 ```
 
-Launch the stack:
+The volumes hold:
+
+- **`config`**: the Caddyfile. `incus-templated` writes to this volume over SFTP.
+- **`data`**: Caddy's TLS certificates.
+- **`incus-templated`**: the enrolled client certificate (`client.crt` and `client.key`), so the token is needed only once.
+
+Start the stack:
 
 ```bash
 incus-compose up -d
 ```
 
-On first start:
-
-1. `incus-templated` reads the secret token from `/run/secrets/token`.
-2. It generates a client TLS certificate and enrolls it with the Incus API.
-3. The enrolled certificate is persisted in the `incus-templated` volume at `/var/lib/incus-templated/client.crt` and `client.key`. Future restarts reuse the certificate without requiring a token.
+On first start, `incus-templated` reads the token from `/run/secrets/token`, generates a client certificate, and enrolls it with Incus. Later starts reuse the certificate.
 
 ---
 
 ## Step 3: Route an Application
 
-To expose any container or virtual machine through Caddy, add an `edge` label with an `upstream` flag:
+Add a service with an `edge` label to `compose.yaml`:
 
 ```yaml
 services:
-  api:
-    image: docker.io/library/busybox:latest
-    command: httpd -f -p 8080
+  web:
+    image: docker.io/library/nginx:alpine
     labels:
-      edge: "api.example.test,upstream=8080"
+      edge: "http://web.example.test,upstream=80"
 ```
+
+The `http://` prefix keeps this test on plain HTTP. With a bare domain such as `web.example.com`, Caddy obtains a certificate and redirects HTTP to HTTPS.
 
 Deploy the service:
 
 ```bash
-incus-compose up -d api
+incus-compose up -d web
 ```
 
-`incus-templated` immediately catches the `instance-started` event, resolves the instance's bridge IP address, writes the updated configuration directly to Caddy's `config` storage volume, validates syntax inside Caddy, and executes a reload.
+`incus-templated` sees the new instance, resolves its IPv4 address, writes the Caddyfile, validates it inside the Caddy container, and reloads Caddy.
 
-Verify that Caddy routes traffic to the new service:
-
-```bash
-curl -H "Host: api.example.test" http://127.0.0.1/
-```
-
----
-
-## Step 4: Verify Readiness and Health
-
-`incus-templated` exposes observability endpoints on port `9153`:
-
-- **Liveness** (`GET http://localhost:9153/health`): Returns HTTP 200 once the HTTP server is listening.
-- **Readiness** (`GET http://localhost:9153/ready`):
-  - Returns **HTTP 200 OK** once the initial Incus fleet sweep finishes (`ChainWarm`).
-  - Returns **HTTP 503 Service Unavailable** while the chain is cold (`ChainCold`) or disconnected.
+On the Incus host, check that Caddy routes to it:
 
 ```bash
-curl -i http://localhost:9153/ready
+curl -H "Host: web.example.test" http://127.0.0.1/
 ```
 
 ---
 
-## Alternative: Co-located Deployment on Host or VM
+## Step 4: Check Readiness
 
-If you run Caddy directly on the host OS or inside a VM alongside `incus-templated`, give the target a `path=` instead of `instance=` and `project=`:
+`incus-templated` serves health endpoints on port `9153`. The stack does not publish the port, so ask from inside the container:
 
 ```bash
-# Listen to Incus and update local Caddyfile directly
+incus-compose exec incus-templated wget -qO- http://127.0.0.1:9153/ready
+```
+
+It prints `ready` once every monitored project has been read, and fails with a `503` before that or while Incus is unreachable. See [HTTP Endpoints](configuration.md#http-endpoints) for the others.
+
+---
+
+## Alternative: Without a Container
+
+If Caddy runs directly on a host or in a VM, run `incus-templated` next to it and give the target a `path=` instead of `instance=` and `project=`:
+
+```bash
 incus-templated run \
   --target edge,preset=caddy,path=/etc/caddy/Caddyfile \
   --remote default \
   --use-remote
 ```
 
-`incus-templated` validates the syntax and reloads the local Caddy daemon directly on the host filesystem.
+It writes the file to the local filesystem and runs the `caddy` commands on the same machine. `--use-remote` connects with your Incus CLI configuration, and `--remote` names a remote in it; run `incus remote list` to see yours.
 
 ---
 
 ## Next Steps
 
-- Explore generic and Caddy label options in [Labels & Routing](labels.md).
-- Render anything else, or customize reverse proxy blocks, in [Templates](templates.md).
-- Review all configuration options in [Configuration Reference](configuration.md).
-- See complete stacks, including Prometheus `file_sd`, in [Examples](examples/index.md).
+- [Labels & Routing](labels.md): redirects, load balancing, and network selection.
+- [Templates](templates.md): customize site blocks or render files for other services.
+- [Configuration Reference](configuration.md): every flag and target option.
+- [Examples](examples/index.md): complete stacks, including Prometheus `file_sd`.
