@@ -1,182 +1,124 @@
 # Deployment & Operations
 
-This guide covers operational practices for running `incus-templated` in production environments.
+How to harden, operate, and troubleshoot `incus-templated`. It builds on the stack from [Getting Started](getting-started.md).
 
 ---
 
-## Production `compose.yaml` Stack
+## Hardening
 
-Create a `.env` file alongside `compose.yaml` to provide the trust token (no `--os-env` needed):
+### Restrict the Certificate
 
-```bash
-echo "INCUS_TOKEN=$(incus config trust add --quiet incus-templated)" > .env
-```
-
-To run with `INCUS_TEMPLATED_RESTRICTED=true`, restrict the token itself; Incus
-takes the restriction from the token, not from the client. List the monitored
-projects and every target's project:
+A plain trust token gives `incus-templated` full access to Incus. To limit it, restrict the token; Incus takes the restriction from the token, not from the client. List the monitored projects and every target's project, separated by commas:
 
 ```bash
 echo "INCUS_TOKEN=$(incus config trust add incus-templated --restricted --projects <list> --quiet)" > .env
 ```
 
-If the certificate Incus trusts is not restricted to those projects,
-`incus-templated` logs the error and exits; with `restart: unless-stopped` it
-restarts and logs it again on each start. Restrict the entry with
-`incus config trust edit <fingerprint>`, then restart.
+This replaces `.env`, so add `INCUS_TEMPLATED_INCUS` again. Then set `INCUS_TEMPLATED_RESTRICTED: "true"` on the service, so that it refuses to start with a certificate that is not restricted to those projects.
 
-Here is the recommended production stack deploying Caddy alongside `incus-templated`:
+When the check fails, `incus-templated` logs the error and exits; with `restart: unless-stopped` it restarts and logs it again on each start. Restrict the existing entry with `incus config trust edit <fingerprint>`, then restart.
 
-```yaml
-name: default
+### Pin the Server Certificate
 
-services:
-  caddy:
-    image: docker.io/library/caddy:2.11.4-alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - config:/config
-      - data:/data
-    command: |
-      sh -c 'if [ ! -f /config/Caddyfile ]; then echo -e "{\n\tadmin localhost:2019\n}\n:80 {\n\trespond \"Caddy initializing...\" 503\n}\n" > /config/Caddyfile; fi; exec caddy run --config /config/Caddyfile --adapter caddyfile'
-    healthcheck:
-      # 127.0.0.1, not localhost: Caddy's admin listens on IPv4 and localhost may resolve to ::1.
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
-      interval: 5s
-      retries: 12
+Without `--server-fingerprint`, `incus-templated` accepts any certificate the server presents. Pin it when the connection leaves the host:
 
-  incus-templated:
-    image: ghcr.io/lxc/incus-templated/incus-templated:1.0.0-beta.2
-    restart: unless-stopped
-    depends_on:
-      caddy:
-        condition: service_healthy
-    ports:
-      - "9153:9153"
-    environment:
-      INCUS_TEMPLATED_INCUS: "${INCUS_TEMPLATED_INCUS:-https://10.0.1.1:8443}"
-      INCUS_TEMPLATED_DATA_DIR: /var/lib/incus-templated
-      INCUS_TEMPLATED_TARGETS: "edge,preset=caddy,instance=caddy-1,project=default"
-      INCUS_TEMPLATED_HTTP_ADDRESS: ":9153"
-      INCUS_TEMPLATED_LOG: "INFO"
-    secrets:
-      - token
-    volumes:
-      - incus-templated:/var/lib/incus-templated
-
-secrets:
-  token:
-    environment: INCUS_TOKEN
-
-volumes:
-  config:
-  data:
-  incus-templated:
+```bash
+incus info | grep certificate_fingerprint
 ```
 
-### Purpose of Each Volume
+Set the value as `INCUS_TEMPLATED_SERVER_FINGERPRINT`.
 
-1. **`config:/config`**:
-   Persistent Incus custom storage volume holding `/config/Caddyfile`. `incus-templated` connects directly to this volume over SFTP to write and update the configuration.
-2. **`data:/data`**:
-   Persistent volume where Caddy stores automatic TLS certificates (from Let's Encrypt / ZeroSSL) and OCSP stapling cache.
-3. **`incus-templated:/var/lib/incus-templated`**:
-   Stores `incus-templated`'s enrolled client TLS certificate (`client.crt`, `client.key`) so trust tokens are only needed once.
+### Limit the Monitored Projects
 
----
-
-## Reboot & Lifecycle Behavior
-
-### Container Restarts & Host Reboots
-
-Because `/config` is backed by a custom storage volume:
-
-- When the Caddy container restarts (`incus-compose restart caddy`) or the Incus host reboots, Caddy immediately starts up using the persisted `Caddyfile` on the volume.
-- Traffic continues to be served immediately on boot without waiting for `incus-templated` to initialize.
-
-### Offline / Cold Reconciliations
-
-If Caddy is temporarily stopped (e.g. during maintenance or image upgrades):
-
-1. `incus-templated` detects the container is stopped.
-2. It resolves the storage volume mounted at `/config` and writes the updated `Caddyfile` directly to the volume via SFTP.
-3. Because Caddy is not running, in-container validation and reload are skipped.
-4. When Caddy starts up, it reads the updated configuration from the storage volume on its first boot cycle. If it started while the file was being written, `incus-templated` reloads it, so it does not keep serving the previous file.
-
----
-
-## Multi-Project Routing
-
-By default, `incus-templated` monitors all visible Incus projects. You can restrict monitoring to specific projects:
+By default, instances in every visible project can add routes. Name the projects to monitor instead:
 
 ```bash
 incus-templated run \
   --project prod \
   --project staging \
-  --target edge,preset=caddy,instance=caddy,project=default
+  --target edge,preset=caddy,instance=caddy-1,project=default
 ```
 
-### Multiple Caddy Servers
+In `compose.yaml`, set `INCUS_TEMPLATED_PROJECTS: "prod,staging"`. See [Labels Are Trusted Input](architecture.md#labels-are-trusted-input) for why this matters.
 
-You can route different services to different Caddy instances using separate label prefixes (via repeated flags or comma-separated):
+### Publish Port 9153 Only If Needed
 
-```bash
-# Repeated flags
-incus-templated run \
-  --target public,preset=caddy,instance=caddy-external,project=default \
-  --target internal,preset=caddy,instance=caddy-internal,project=default
+The container's own healthcheck works without a published port. To reach the [HTTP endpoints](configuration.md#http-endpoints) from the host only, publish on loopback:
 
-# Or comma-separated
-incus-templated run \
-  --target "public,preset=caddy,instance=caddy-external,project=default,internal,preset=caddy,instance=caddy-internal,project=default"
+```yaml
+services:
+  incus-templated:
+    ports:
+      - "127.0.0.1:9153:9153"
 ```
-
-- Instances tagged with `user.label.public` route to `caddy-external`.
-- Instances tagged with `user.label.internal` route to `caddy-internal`.
 
 ---
 
-## Operational Troubleshooting
+## Reboots & Stopped Instances
 
-### 1. View Current Deployed Caddyfile
+Because `/config` is a storage volume, Caddy starts with the last deployed `Caddyfile` after a restart or a host reboot. It does not wait for `incus-templated`.
 
-Inspect the active configuration directly inside the Caddy container:
+When an event arrives while Caddy is stopped:
+
+1. `incus-templated` writes the new `Caddyfile` to the volume.
+2. It skips format, validate, and reload, because nothing can run in a stopped instance.
+3. Caddy reads the new file when it starts. If it started while the file was being written, `incus-templated` reloads it.
+
+To keep routes while an application container is recreated, see [Keeping removed instances](configuration.md#keeping-removed-instances).
+
+---
+
+## Multiple Caddy Servers
+
+Give each Caddy instance its own label and target:
+
+```bash
+incus-templated run \
+  --target public,preset=caddy,instance=caddy-external,project=default \
+  --target internal,preset=caddy,instance=caddy-internal,project=default
+```
+
+Instances labeled `user.label.public` are routed by `caddy-external`, and those labeled `user.label.internal` by `caddy-internal`. An instance can carry both. The [Caddy example](examples/caddy.md) is a complete stack of this kind.
+
+---
+
+## Troubleshooting
+
+### Look at the Deployed File
 
 ```bash
 incus-compose exec caddy cat /config/Caddyfile
 ```
 
-### 2. Check Controller Logs
-
-Increase log verbosity using `INCUS_TEMPLATED_LOG=DEBUG` or `TRACE`:
+### Read the Logs
 
 ```bash
 incus-compose logs -f incus-templated
 ```
 
-`DEBUG` logs display:
+A failed command is logged with its output at every level except `ERROR`, as `retrying deployment`; the last attempt is logged as `deploying`. Set `INCUS_TEMPLATED_LOG` for more:
 
-- Incoming Incus events and actions (`instance-started`, `instance-stopped`, `instance-renamed`).
-- Discovered network interfaces and resolved IPv4 addresses.
-- In-container `caddy fmt` exit codes and output.
-- Direct storage volume SFTP staging paths.
+- `DEBUG` adds the startup configuration, skipped projects and instances, and the storage volume each file is written to.
+- `TRACE` adds each event as it arrives and after debouncing, and the instances that are served.
 
-### 3. Test In-Container Formatting & Validation Manually
+### Check a Rejected File
 
-If you suspect a configuration syntax issue:
+A file that fails `format` or `validate` stays next to the live one as `Caddyfile.tmp`. Validate it by hand:
 
 ```bash
-incus-compose exec caddy caddy fmt /config/Caddyfile
+incus-compose exec caddy caddy validate --config /config/Caddyfile.tmp
 ```
 
-### 4. Common Error Scenarios
+### An Instance Is Missing from the File
 
-- **`opening SFTP session for volume ... not found`**:
-  Verify that Caddy's `/config` directory is backed by a named storage volume in `compose.yaml`.
-- **`["caddy" "reload" ...] failed` with `connection refused` in its output**:
-  Caddy's admin API is not reachable. Verify that Caddy is running and that its global block includes `{ admin localhost:2019 }`; with `admin off`, Caddy cannot be reloaded. The file is already in place, but the deploy counts as failed: it is retried with backoff, and every later event tries again until a reload succeeds. For a host target whose service may be down, use a reload that tolerates it, such as `reload: [systemctl, try-reload-or-restart, caddy]`, or `no-reload`.
-- **`readiness 503 Service Unavailable`**:
-  Indicates the chain is still performing the initial fleet sweep or is disconnected from the Incus API. Check network connectivity to Incus.
+- It is not running, or its project is not in `--project`.
+- It does not carry the target's label. Check with `incus config show <instance> --expanded`.
+- It failed to render and was left out. The log has `rendering; leaving the instance out` with the reason.
+
+### Common Errors
+
+**`opening SFTP session for volume <pool>/<volume>`**: Incus cannot open the volume mounted at the target path. Check that it exists with `incus storage volume list <pool> --project <project>`, and that a restricted certificate covers the project.
+
+**`["caddy" "reload" ...] failed` with `connection refused`**: Caddy's admin API is not reachable. Check that Caddy is running and that its global block has `admin localhost:2019`; with `admin off`, Caddy cannot be reloaded. The file is already in place, but the deploy counts as failed: it is retried with backoff, and every later event tries again until a reload succeeds. For a local target whose service may be down, use a reload that tolerates it, such as `reload: [systemctl, try-reload-or-restart, caddy]`, or `no-reload`.
+
+**`/ready` returns `503`**: the monitored projects are still being read, or Incus is unreachable. The response body says which.

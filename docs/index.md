@@ -2,7 +2,9 @@
 
 Config files that follow your [Incus](https://linuxcontainers.org/incus/) instances: a Go template per target, re-rendered and deployed on every instance lifecycle event.
 
-`incus-templated` watches your Incus fleet via the `ievent` stream, renders any Go template from instance labels in real time, checks the result with your own format and validate commands, and deploys it directly into persistent storage volumes via Incus SFTP or onto the local filesystem. The built-in Caddy preset does this for Caddyfiles, as shown below; [Prometheus `file_sd`](examples/prometheus.md) needs only a template, and [Templates](templates.md) covers Nginx, HAProxy, Traefik, Envoy, CoreDNS/BIND DNS zones, or any other service configured from files.
+`incus-templated` watches the Incus event stream, renders a Go template from instance labels, checks the result with your own format and validate commands, and writes it into an instance's storage volume over SFTP or onto the local filesystem.
+
+The built-in Caddy preset does this for Caddyfiles, as shown below. [Prometheus `file_sd`](examples/prometheus.md) needs only a template, and [Templates](templates.md) covers any other service configured from files: Nginx, HAProxy, Traefik, Envoy, CoreDNS or BIND zones.
 
 ```mermaid
 flowchart TD
@@ -25,32 +27,24 @@ flowchart TD
 
 ## Quick Example
 
-With the Caddy preset, define Caddy and your backend application in `compose.yaml`:
+Label a service in `compose.yaml`:
 
 ```yaml
 services:
-  caddy:
-    image: docker.io/library/caddy:2.11.4-alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - config:/config
-      - data:/data
-
   api:
     image: docker.io/library/busybox:latest
     command: httpd -f -p 8080
     labels:
       edge: "api.example.com,upstream=8080"
-
-volumes:
-  config:
-  data:
 ```
 
-When `incus-templated` runs with `--target edge,preset=caddy,instance=caddy-1,project=default`, it automatically discovers `api`, resolves its Incus bridge IPv4 address, and renders the reverse proxy block into Caddy:
+Run `incus-templated` with a target for that label:
+
+```bash
+incus-templated run --target edge,preset=caddy,instance=caddy-1,project=default
+```
+
+It discovers `api`, resolves its IPv4 address, and deploys this Caddyfile into the `caddy-1` instance:
 
 ```caddyfile
 {
@@ -62,27 +56,26 @@ api.example.com {
 }
 ```
 
-When you scale, stop, start, or rename instances, Caddy reloads within milliseconds of the Incus event.
+When you scale, stop, start, or rename instances, the file is rendered again and Caddy reloads. [Getting Started](getting-started.md) has the complete stack.
 
 ---
 
 ## Key Highlights
 
-- **Zero Admin Port Exposure**: Caddy's Admin API is bound strictly to `localhost:2019` inside the container. No admin port is mapped to the host or public network.
-- **Direct Storage Volume SFTP**: Files are written directly to the underlying Incus storage volume (`conn.GetStoragePoolVolumeFileSFTP`). If the consuming instance reboots or starts cold, it immediately boots with the current file.
-- **Safe Atomic Swaps**: Renders in memory, writes a staging file, runs your optional format and validate commands inside the instance (`caddy fmt` and `caddy validate` for the preset), and atomically swaps it in via `sftp.PosixRename`. A file that fails validation never replaces the live one.
-- **Single Goroutine Concurrency**: State reconciliation is strictly confined to a single goroutine (Rule A4). No mutexes, lock contention, or race hazards.
-- **Warm Gating**: Changes are suppressed while the event chain is cold (`ChainCold`). Deployments only run once the fleet sweep completes (`ChainWarm`), eliminating route churn on startup.
-- **Any Template**: Each target renders its own Go template with the labeled instances' names, labels, addresses, cluster member and devices; the Caddy preset adds per-vhost templates on top.
+- **Any template**: each target renders its own Go template with the labeled instances' names, labels, addresses, cluster member and devices. The Caddy preset adds per-vhost templates on top.
+- **Checked before it is live**: the file is staged, run through your optional format and validate commands, and swapped in atomically. A file that fails validation never replaces the live one.
+- **Survives reboots**: files are written to the instance's own storage volume, so the service starts with the current file, even when `incus-templated` is down.
+- **No exposed admin port**: Caddy's admin API stays on `localhost:2019` inside its container; reloads run through Incus exec.
+- **No churn on startup**: nothing is deployed until every monitored project has been read once.
 
 ---
 
-## Documentation Navigation
+## Documentation
 
-- [Getting Started](getting-started.md) - Prerequisites, installation, and first deployment
-- [Architecture & Security](architecture.md) - Process isolation, volume resolution, and concurrency model
-- [Configuration Reference](configuration.md) - Targets, presets, the config file, CLI flags, environment variables, and HTTP endpoints
-- [Labels & Routing](labels.md) - Generic instance label matching, IPv4 resolution, and the Caddy preset's label reference
-- [Templates](templates.md) - Template data and funcs, the Caddy preset, and per-vhost templates
-- [Examples](examples/index.md) - Complete stacks for Caddy and Prometheus
-- [Deployment & Operations](deployment.md) - Production compose stacks, reboot survival, and troubleshooting
+- [Getting Started](getting-started.md) - prerequisites and a first deployment with Caddy
+- [Configuration Reference](configuration.md) - targets, presets, the config file, flags, environment variables, and HTTP endpoints
+- [Deployment & Operations](deployment.md) - hardening, reboot behavior, and troubleshooting
+- [Labels & Routing](labels.md) - how labels select instances, and the Caddy preset's label reference
+- [Templates](templates.md) - template data and funcs, the Caddy preset, and per-vhost templates
+- [Examples](examples/index.md) - complete stacks for Caddy and Prometheus
+- [Architecture & Security](architecture.md) - process isolation, volume resolution, and the concurrency model

@@ -139,8 +139,9 @@ is the cluster member the exporter runs on, `none` on a standalone server. See
 
 ## Run it
 
-Mint a trust token (see [Getting Started](../getting-started.md)),
-then:
+Create a trust token (see
+[Getting Started](../getting-started.md#step-1-create-a-trust-token)) and start
+the stack:
 
 ```bash
 echo "INCUS_TOKEN=$(incus config trust add --quiet incus-templated)" > .env
