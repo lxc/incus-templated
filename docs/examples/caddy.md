@@ -106,7 +106,7 @@ services:
           ipv4.gateway: 10.0.1.1
 
   templated:
-    image: ghcr.io/lxc/incus-templated/incus-templated:1.0.0-beta.2
+    image: ghcr.io/lxc/incus-templated/incus-templated:1.0.1
     container_name: templated
     restart: unless-stopped
     depends_on:
