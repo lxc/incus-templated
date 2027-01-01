@@ -1,12 +1,12 @@
 # Architecture & Security
 
-`incus-templated` is designed around strict process isolation, single-goroutine state confinement, and direct storage volume manipulation over the Incus API.
+How `incus-templated` is isolated from the services it configures, how a file reaches an instance, and how events become deployments.
 
 ---
 
 ## Two-Process Security Model
 
-`incus-templated` separates control-plane responsibilities from the data plane across two isolated processes:
+`incus-templated` runs apart from the service it configures. With Caddy, that gives two isolated processes:
 
 ```mermaid
 flowchart TD
@@ -26,7 +26,7 @@ flowchart TD
 
     CC -->|"1. Subscribes to events<br/>2. Discovers instances"| IncusDaemon
     CC -->|"3. SFTP directly to storage volume"| StorageVolume[("Incus Storage Volume<br/>(config)")]
-    CC -->|"4. Exec 'caddy fmt' & 'caddy reload'"| Caddy
+    CC -->|"4. Exec 'caddy fmt', 'validate' & 'reload'"| Caddy
 
     StorageVolume -.->|mounted at /config| Caddy
 ```
@@ -36,12 +36,16 @@ flowchart TD
 | Property | `incus-templated` | `caddy` |
 |---|---|---|
 | **Role** | Control-plane event listener & config reconciler | Data-plane HTTP/HTTPS reverse proxy |
-| **Network Exposure** | None (internal `:9153` healthcheck only) | Public ports `80` and `443` |
+| **Network Exposure** | `:9153` for health and metrics; does not need to be published | Public ports `80` and `443` |
 | **Incus Credentials** | Holds client TLS certificate or trust token | **None** (zero access to Incus API) |
 | **Caddy Admin API** | Accesses via in-container exec (`caddy reload`) | Bound to `localhost:2019` inside container |
 | **Disk Access** | Writes to storage volume via Incus SFTP | Mounts `/config` and `/data` storage volumes |
 
-Because Caddy holds no Incus credentials and its Admin API is bound strictly to `localhost:2019`, a compromised backend service or proxy vulnerability cannot access the Incus API or manipulate container definitions.
+Because Caddy holds no Incus credentials and its Admin API is bound strictly to `localhost:2019`, a compromised proxy or backend finds no credentials for the Incus API.
+
+### Labels Are Trusted Input
+
+Anyone who can set `user.label.*` on an instance in a monitored project can change the rendered file. With the Caddy preset they can claim any domain, and an [inline template](templates.md#inline) can add arbitrary Caddyfile directives. Monitor only projects whose users you trust with that, using [`--project`](deployment.md#limit-the-monitored-projects).
 
 ---
 
@@ -49,7 +53,7 @@ Because Caddy holds no Incus credentials and its Admin API is bound strictly to 
 
 A target instance keeps its file in an Incus custom storage volume, e.g. Caddy's `config` volume mounted at `/config`. The diagram follows the Caddy preset; any target with its own commands goes through the same steps.
 
-Rather than requiring `incus-templated` to mount the storage volume locally on the host or in its own container, `incus-templated` communicates entirely through the Incus API:
+`incus-templated` does not mount that volume itself. Everything goes through the Incus API:
 
 ```mermaid
 sequenceDiagram
@@ -60,7 +64,7 @@ sequenceDiagram
 
     P->>API: GetInstance(project, instance)
     API-->>P: Instance device configuration
-    Note over P: resolveVolume inspects disk devices<br/>attached to /config
+    Note over P: resolveVolume finds the disk device<br/>mounted at /config
 
     alt Custom Storage Volume Attached
         P->>API: GetStoragePoolVolumeFileSFTP(pool, "custom", name)
@@ -73,42 +77,45 @@ sequenceDiagram
     P->>Vol: Create & write /Caddyfile.tmp
     
     alt Container is Running
-        P->>API: ExecInstance("caddy fmt --overwrite /Caddyfile.tmp")
-        API->>C: caddy fmt --overwrite
-        C-->>API: exit code 0
-        API-->>P: Formatting and validation succeeded
+        P->>API: ExecInstance("caddy fmt --overwrite /config/Caddyfile.tmp")
+        API->>C: caddy fmt
+        C-->>P: exit code 0
+        P->>API: ExecInstance("caddy validate --config /config/Caddyfile.tmp")
+        API->>C: caddy validate
+        C-->>P: exit code 0
         P->>Vol: sftp.PosixRename("/Caddyfile.tmp", "/Caddyfile")
-        P->>API: ExecInstance("caddy reload --config /config/Caddyfile")
+        P->>API: ExecInstance("caddy reload --config /config/Caddyfile --adapter caddyfile")
         API->>C: caddy reload
     else Container is Stopped (Cold Staging)
         P->>Vol: sftp.PosixRename("/Caddyfile.tmp", "/Caddyfile")
-        Note over P,Vol: Staged directly onto volume.<br/>Caddy boots with valid config on start.
+        Note over P,Vol: Staged directly onto volume.<br/>Caddy boots with it on start.
     end
 ```
 
 ### Key Deployment Invariants
 
 1. **Volume Resolution (`resolveVolume`)**:
-   `deploy()` inspects the instance's expanded devices to locate a disk device whose mount path matches the parent directory of the target `path` (default `/config` with the Caddy preset). It extracts the `pool` and volume `source` name.
+   `deploy()` inspects the instance's expanded devices for a disk device whose mount path contains the target `path`, and takes its `pool` and `source`. Without one, the file is written to the instance's root filesystem.
 2. **Cold Staging (Reboot & Crash Survival)**:
-   If the instance is stopped, `incus-templated` still updates the file on the storage volume. When the instance starts up or reboots, it reads the updated file immediately. If the instance started while the file was being written, its `reload` runs, since the service may have read the previous file.
+   If the instance is stopped, the file is still updated, without checks, and the instance reads it on start. If the instance started while the file was being written, its `reload` runs, since the service may have read the previous file.
 3. **Atomic Swapping**:
-   `incus-templated` never writes directly over the live file. It writes to `<path>.tmp` and only renames via `sftp.PosixRename` after the target's `format` and `validate` commands succeed in-container.
-4. **Validation Isolation**:
-   If an invalid route or template syntax error occurs, rendering or a check command fails. The active file remains completely untouched.
+   `incus-templated` never writes directly over the live file. It writes to `<path>.tmp` and renames it with `sftp.PosixRename` after the target's `format` and `validate` commands succeed in the instance. The live file keeps its mode, and a new one is `0644`.
+4. **Failure Isolation**:
+   An instance that [fails to render](templates.md#failed-renders) is left out and the rest are deployed. A file that fails `format` or `validate` never replaces the live one.
 
 ### Local Deployment (`--target <label>,path=<path>`)
 
 When `incus-templated` runs on the same host, container, or VM as the service reading the file:
+
 - **Filesystem Staging**: Writes `<path>.tmp` in the target directory and atomically swaps it in via `os.Rename`. The live file keeps its mode, and a new one is `0644`.
 - **Local Commands**: Runs the target's `format`, `validate` and `reload` on the local machine. A failed reload is retried; the file is already in place for the next start.
-- **Unified Event Pipeline**: Reconciles alongside instance targets within the exact same single-goroutine loop.
+- **Same Event Loop**: Local and instance targets are reconciled together.
 
 ---
 
-## Concurrency Model: Single Goroutine Confinement (Rule A4)
+## Concurrency Model
 
-All state in `templated.Plugin` (`instances`, `lastDeployed`, `chain`) is strictly confined to `p.Run(ctx)`'s single goroutine:
+All state in `templated.Plugin` (`instances`, `removed`, `chain`, and the hashes of what was last deployed) belongs to the goroutine running `p.Run(ctx)`:
 
 ```mermaid
 flowchart LR
@@ -127,12 +134,17 @@ flowchart LR
         
         RunSelect -->|event| Process["processEvent()"]
         Process --> Reconcile["reconcile()"]
+        Expired[p.expired] --> RunSelect
     end
+
+    Reconcile -->|rendered bytes| Deploy["deploy goroutine<br/>(one per target)"]
+    Deploy -->|hash on success| RunSelect
 ```
 
-- **No Mutexes**: `Plugin` contains zero mutexes (`sync.Mutex` or `sync.RWMutex`) and zero atomic flags.
+- **No Mutexes**: `Plugin` needs no locks or atomics, because no other goroutine touches its state.
 - **Sequential Event Processing**: Events delivered by `Handle()` are placed into a buffered inbox channel (`p.inbox`) and forwarded along the `ievent` chain immediately.
-- **Ordered Reconciles**: `processEvent()` and `reconcile()` execute exclusively on the `Run()` goroutine. Race conditions between concurrent state updates and reloads are impossible by design.
+- **Ordered Reconciles**: `processEvent()` and `reconcile()`, which renders every target, execute only on the `Run()` goroutine.
+- **Deploys on the Side**: Each changed target is deployed on its own goroutine, so a slow reload does not block events. It gets the rendered bytes and sends back their hash on success. A newer render of the same target cancels the deploy still running.
 - **Graceful Drain**: When the chain receives a shutdown command (`iutil.CommandDrain`), `p.Run` drains remaining events in `p.inbox` via `drainInbox()`, forwards the drain command to `p.commandOut`, and exits cleanly.
 
 ---
