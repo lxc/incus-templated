@@ -6,25 +6,36 @@ site_description: >-
 repo_url: https://github.com/lxc/incus-templated
 
 docs_dir: docs
+exclude_docs: /hooks/
 
 theme:
   name: material
-  logo: assets/containers.png
-  favicon: assets/containers.png
+  logo: assets/containers.svg
+  favicon: assets/containers.svg
   palette:
-    - scheme: default
-      toggle:
-        icon: material/brightness-7
-        name: Switch to dark mode
     - scheme: slate
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
   features:
     - navigation.indexes
     - navigation.top
     - search.suggest
     - content.code.copy
+
+extra_css:
+  - stylesheets/extra.css
+
+hooks:
+  - docs/hooks/cache.py
 
 markdown_extensions:
   - tables
