@@ -678,3 +678,24 @@ func named(inst templated.Instance, project, name string) templated.Instance {
 
 	return inst
 }
+
+func TestExtractVhostsWithoutUpstream(t *testing.T) {
+	ifaces := []templated.Interface{
+		{Project: "default", Network: "incusbr0", IPv4: []string{"10.0.1.5"}, IPv6: nil},
+	}
+
+	for _, labels := range []map[string]string{
+		{"user.label.edge": "static.example.com,upstream=none"},
+		{"user.label.edge": "static.example.com,upstream=false"},
+		{"user.label.edge": "static.example.com,no-upstream"},
+		{"user.label.edge.0.domain": "static.example.com", "user.label.edge.0.upstream": "none"},
+		{"user.label.edge.0.domain": "static.example.com", "user.label.edge.0.upstream": "false"},
+	} {
+		inst := named(templated.Instance{Config: labels, Interfaces: ifaces}, "default", "static-1")
+
+		vhosts := extractVhosts(nil, "edge", []templated.Instance{inst})
+		require.Len(t, vhosts, 1, labels)
+		require.Equal(t, "static.example.com", vhosts[0].Domain, labels)
+		require.Empty(t, vhosts[0].Upstreams, labels)
+	}
+}

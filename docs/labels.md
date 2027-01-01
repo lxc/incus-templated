@@ -90,7 +90,7 @@ For a Caddy target bound to prefix `edge`:
 | `user.label.edge.redirs` | Plain redirection domain(s) mapping to primary domain. Options: `,uri` (default), `,no-uri`, or `,template=<file>`. | `www.example.com,no-uri old.example.com,template=redir.caddyfile` |
 | `user.label.edge.service` | Custom service name override (defaults to `user.incus-compose.service`). Groups instance replicas together. | `payments-api` |
 
-Without `upstream`, Caddy proxies to port `80` of the instance.
+Without `upstream`, Caddy proxies to port `80` of the instance. `upstream=none` omits `reverse_proxy`, for a [vhost template](templates.md#per-vhost-templates) that serves the site itself.
 
 ### Structured Labels Reference
 

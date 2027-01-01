@@ -566,14 +566,14 @@ func extractVhosts(logger *slog.Logger, targetLabel string, instances []template
 		var upstream string
 		upstreamVal, hasUpstream := domainFlags["upstream"]
 		if hasUpstream {
-			if upstreamVal != "" && upstreamVal != "true" {
+			if upstreamVal == "" || upstreamVal == "true" {
+				upstream = ip
+			} else if upstreamVal != "false" && upstreamVal != "none" {
 				if strings.Contains(upstreamVal, ":") {
 					upstream = upstreamVal
 				} else if ip != "" {
 					upstream = fmt.Sprintf("%s:%s", ip, upstreamVal)
 				}
-			} else if upstreamVal != "false" && upstreamVal != "none" && ip != "" {
-				upstream = ip
 			}
 		} else if redirectURL == "" && ip != "" {
 			upstream = ip
