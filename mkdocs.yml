@@ -10,8 +10,8 @@ exclude_docs: /hooks/
 
 theme:
   name: material
-  logo: assets/containers.png
-  favicon: assets/containers.png
+  logo: assets/containers.svg
+  favicon: assets/containers.svg
   palette:
     - scheme: slate
       primary: custom
