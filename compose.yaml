@@ -10,7 +10,7 @@ name: caddy-stack
 #
 # Routing instances through this Caddy proxy:
 #   Set labels on routed instances:
-#     user.label.caddy: "app.example.com,upstream=8080" # optional flags: ,network=eth0
+#     user.label.caddy: "app.example.com,upstream=8080" # optional flags: ,network=incusbr0
 
 services:
   caddy:

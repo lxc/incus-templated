@@ -1,6 +1,8 @@
 # Templates
 
-Every target renders one Go [`text/template`](https://pkg.go.dev/text/template) into one file - whether a Caddyfile, Nginx upstream config, HAProxy backend file, Traefik dynamic config, Prometheus `file_sd` JSON, or a CoreDNS/BIND zone file. A target names its template with `template=<file>` (resolved against `--templates-dir` unless absolute) or takes one from a preset (`preset=caddy`). A target's own template file is read once at startup; Caddy per-vhost templates are re-read from disk on every render, so edits to them apply on the next event.
+Every target renders one Go [`text/template`](https://pkg.go.dev/text/template) into one file. A target names its template with `template=<file>` (resolved against `--templates-dir` unless absolute) or takes one from a preset (`preset=caddy`).
+
+A target's own template file is read once, at startup; restart `incus-templated` after editing it. Caddy per-vhost templates are read again on every render, so edits to them apply on the next event.
 
 ---
 
@@ -30,7 +32,18 @@ Each `Instance`:
 
 A label change, an address change, or a move to another cluster member re-renders the target.
 
-A label or flag an instance or target does not carry renders as an empty string, so `{{ .Labels.port }}` on an instance without `port` gives nothing rather than `<no value>`. Test for it with `{{ if .Labels.port }}`. Where an empty value would still pass the target's checks but be wrong, wrap it in `required` to fail the render instead, and the error is logged. When a render fails, each instance is rendered on its own: the ones that fail are left out of the file, and the rest are deployed. When every instance fails, or none does alone, the fault is the target's and the live file is left as it is. This blames the right instance only while each instance's part of the output depends on that instance alone: a template reading across `.Instances` (`index .Instances 1`, `len .Instances`, `$.Instances` inside the `range`) can have an instance left out for a fault that is not its own.
+### Missing Values
+
+A label or flag that is not set renders as an empty string, not as `<no value>`. Test for it with `{{ if .Labels.port }}`. Where an empty value would pass the target's checks but be wrong, wrap it in `required` to fail the render instead.
+
+### Failed Renders
+
+When a render fails, the error is logged and each instance is rendered on its own:
+
+- Instances that fail alone are left out of the file, and the rest are deployed.
+- When every instance fails, or none does alone, the fault is the target's, and the live file stays as it is.
+
+This finds the right instance only while its part of the output depends on that instance alone. A template that reads across `.Instances` (`index .Instances 1`, `len .Instances`, `$.Instances` inside the `range`) can have an instance left out for a fault that is not its own.
 
 ## Template Funcs
 
@@ -80,9 +93,9 @@ incus-templated run --templates-dir /etc/incus-templated/templates \
 ```yaml
 services:
   node-exporter:
-    image: quay.io/prometheus/node-exporter:latest
+    image: quay.io/prometheus/node-exporter:v1.9.1
     labels:
-      prom: ""
+      prom: node
       prom.port: "9100"
 ```
 
@@ -122,7 +135,7 @@ Without `required`, an instance on a member with no flag would render `reverse_p
 
 `vhosts .` reads the target's instances with the [label rules](labels.md): domains, `upstream=`, `network=`, `redir=`, redirection domains, structured `.N.` routes, and load balancing across instances sharing a domain. `vhost` renders one site block with the block's own `template=` or the default below.
 
-To change the global options block, copy the template above into your own file and point the target at it: `--target edge,preset=caddy,instance=caddy,project=default,template=edge.caddyfile`. The preset still provides the commands.
+To change the global options block, copy the template above into your own file and point the target at it: `--target edge,preset=caddy,instance=caddy-1,project=default,template=edge.caddyfile`. The preset still provides the commands.
 
 ### Default Vhost Template
 
@@ -149,17 +162,13 @@ A per-vhost template is executed with one site block:
 | `.Template` | `string` | The raw template name or inline template string (`template=<path>` flag). |
 | `.Flags` | `map[string]string` | Custom flags parsed from label definitions (e.g. `example.com,flag1=value1,resolvers='1.1.1.1 1.0.0.1'`). Single or double quotes preserve spaces and commas. |
 
----
-
 ### Per-Vhost Templates
 
-Custom templates are specified directly on the target label using the `template=<value>` flag:
+A label's `template=<value>` flag, or the structured `<n>.template` key, replaces the default template for that site. The value is a file name or the template itself.
 
 #### From the templates directory
 
-For reusable site configurations, store templates in a directory mounted to `incus-templated` and pass `--templates-dir /etc/incus-templated/templates`.
-
-When an instance specifies a valid path with an extension (dir+file+ext, e.g. `template=spa_site.caddyfile` or `template=spa_site.tmpl`), `incus-templated` resolves it against `--templates-dir` (or uses an absolute path if provided). If the file does not exist, rendering fails and the live Caddyfile stays as it is.
+Store templates in a directory `incus-templated` can read and pass it as `--templates-dir`. A value with a file extension, such as `spa_site.caddyfile`, is a file in that directory, or an absolute path. If the file does not exist, the instance [fails to render](#failed-renders) and is left out.
 
 ```yaml
 services:
@@ -171,21 +180,23 @@ services:
 
 #### Inline
 
-Any template input without a file extension is evaluated as an inline Go template:
+A value that contains `{` or a line break, or has no file extension, is the template itself. Structured labels take it as it is:
 
 ```yaml
 services:
   web:
     image: docker.io/library/nginx:alpine
     labels:
-      edge: |
-        spa.example.com,upstream=8080,template={{ .Domain }} {
-        	encode gzip zstd
-        	reverse_proxy {{ index .Upstreams 0 }}
+      edge.0.domain: spa.example.com
+      edge.0.upstream: "8080"
+      edge.0.template: |
+        {{ .Domain }} {
+          encode gzip zstd
+          reverse_proxy {{ index .Upstreams 0 }}
         }
 ```
 
----
+In a compressed label, put the template in quotes, `template='...'`; spaces end an unquoted value.
 
 ### Per-Vhost Examples
 
@@ -216,31 +227,28 @@ services:
       edge: "secure.example.com,upstream=3000,template=secure_proxy.caddyfile"
 ```
 
----
+#### Example 2: Single-Page Application with an API
 
-#### Example 2: Static Files with Reverse Proxy Fallback
-
-Useful for single-page applications (React, Vue) or microservices serving static assets:
+Serves static files and proxies `/api/*` to the instance. Caddy reads the files itself, so `/var/www/dist` must be mounted in the Caddy container:
 
 ```caddyfile
 # /etc/incus-templated/templates/spa_app.caddyfile
 {{ .Domain }} {
-	root * /var/www/dist
-	file_server
-
-	try_files {path} /index.html
-
 	handle /api/* {
 		reverse_proxy {{ index .Upstreams 0 }}
+	}
+
+	handle {
+		root * /var/www/dist
+		try_files {path} /index.html
+		file_server
 	}
 }
 ```
 
----
-
 #### Example 3: PHP-FPM FastCGI Site
 
-Connects directly to an upstream PHP container running `php-fpm`:
+Connects to a container running `php-fpm`. Caddy serves the static files and looks up the PHP scripts, so mount the site at `/var/www/html` in both containers:
 
 ```caddyfile
 # /etc/incus-templated/templates/php_site.caddyfile
@@ -260,14 +268,12 @@ services:
       edge: "blog.example.com,upstream=9000,template=php_site.caddyfile"
 ```
 
----
+#### Example 4: Streaming Responses
 
-#### Example 4: WebSockets & Long-Lived Streaming
-
-Optimized for real-time applications requiring continuous flushes and keep-alives:
+Sends each part of a response to the client immediately instead of buffering it. WebSockets do not need this:
 
 ```caddyfile
-# /etc/incus-templated/templates/websocket_proxy.caddyfile
+# /etc/incus-templated/templates/streaming_proxy.caddyfile
 {{ .Domain }} {
 	reverse_proxy {{ range $i, $u := .Upstreams }}{{ if $i }} {{ end }}{{ $u }}{{ end }} {
 		flush_interval -1
@@ -282,6 +288,7 @@ Optimized for real-time applications requiring continuous flushes and keep-alive
 Every rendered file is written to `<path>.tmp` and checked by the target's `format` and `validate` commands before it replaces the live file. With the Caddy preset that is `caddy fmt` and `caddy validate`, run inside the Caddy container.
 
 If either fails:
-1. `incus-templated` logs the command's output.
-2. The live file is not touched; the `.tmp` file is left for inspection.
-3. **The consumer keeps serving the existing, working configuration.**
+
+- The command's output is logged.
+- The live file is not touched, so the service keeps its working configuration. The `.tmp` file is left for inspection.
+- Every change to that file is held back, for all instances, until the cause is fixed. Unlike a [failed render](#failed-renders), a failed check cannot be traced to one instance.
