@@ -95,7 +95,7 @@ sequenceDiagram
 ### Key Deployment Invariants
 
 1. **Volume Resolution (`resolveVolume`)**:
-   `deploy()` inspects the instance's expanded devices for a disk device whose mount path contains the target `path`, and takes its `pool` and `source`. Without one, the file is written to the instance's root filesystem.
+   `deploy()` inspects the instance's expanded devices for a disk device whose mount path contains the target `path`, the deepest one if mounts are nested, and takes its `pool` and `source`. Without one, the file is written to the instance's root filesystem.
 2. **Cold Staging (Reboot & Crash Survival)**:
    If the instance is stopped, the file is still updated, without checks, and the instance reads it on start. If the instance started while the file was being written, its `reload` runs, since the service may have read the previous file.
 3. **Atomic Swapping**:

@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `reverse_proxy`, as they do in structured labels. They rendered
   `reverse_proxy <ip>:none`, which Caddy rejects, holding back every change to
   the Caddyfile. (by @jochumdev)
+- A target below nested volume mounts, such as `/etc` and `/etc/caddy`, is
+  written to the innermost volume; it could land in the outer one, where the
+  service never saw it. (by @jochumdev)
 
 ## [v1.0.0] - 2026-12-27
 
