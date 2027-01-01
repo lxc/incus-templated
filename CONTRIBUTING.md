@@ -48,13 +48,8 @@ Read the documentation in your own checkout, not the published site: `docs/` is
 part of the repository, and a feature branch may carry a version of it that the site does
 not have yet.
 
-Before contributing, you **must** read and understand this document. It defines
-non-negotiable boundaries, including:
-
-- What incus-templated will and will not implement
-- How mapping to Incus is structured
-- Which layers are allowed to change behavior
-- Use Incus terms and simple English
+Before contributing, you **must** read and understand this document. Use
+Incus terms and simple English.
 
 Contributions that violate these principles will be rejected, regardless of
 feature completeness or test coverage.
@@ -92,7 +87,8 @@ just build                  # Build binary into bin/incus-templated
 just run <args>             # Run ./cmd/incus-templated
 
 just test-local [pattern]   # Unit only, no Incus needed
-just test [pattern]         # Unit + integration
+just test [pattern]         # Same as test-local, unless TEST_E2E is set
+just test-e2e [pattern]     # End to end, needs a real Incus
 just cover                  # Per-package and total coverage
 
 just fix [path]             # golangci-lint --fix, scoped to a package

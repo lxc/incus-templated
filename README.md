@@ -1,7 +1,7 @@
 # incus-templated
 
 [![CI](https://github.com/lxc/incus-templated/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/lxc/incus-templated/actions)
-[![Coverage 80%](https://img.shields.io/badge/coverage-91%25-brightgreen)](https://github.com/lxc/incus-templated/actions)
+[![Coverage](https://img.shields.io/badge/coverage-91%25-brightgreen)](https://github.com/lxc/incus-templated/actions)
 [![License Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 Render any Go template from [Incus](https://linuxcontainers.org/incus/) instance labels and deploy it on every instance lifecycle event via `ievent`, with optional `format`, `validate`, and `reload` steps. A [Caddy](https://caddyserver.com/) reverse proxy preset ships built in; Nginx, HAProxy, Traefik, Envoy, Prometheus `file_sd`, CoreDNS or BIND DNS zones, and any other file-configured service are a template away.
