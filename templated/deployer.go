@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync"
 	"text/template"
+	"time"
 
 	"github.com/lxc/incus-compose/iclient"
 	"github.com/lxc/incus-compose/ievent/iutil"
@@ -41,7 +42,7 @@ func cancelAll(cancels map[string]context.CancelFunc) {
 }
 
 // data collects the instances carrying the target's label, sorted so the render is stable.
-// The plugin only holds running instances, so that is not checked again here.
+// The caller only passes running instances and removed ones still held, so that is not checked again here.
 func data(target Target, instances []*iutil.Event) Data {
 	out := Data{Label: target.Label, Flags: target.Flags, Instances: []Instance{}}
 
@@ -111,12 +112,21 @@ func reconcileDeployments(
 	targets []Target,
 	funcs template.FuncMap,
 	instances []*iutil.Event,
+	removed map[string]removal,
+	now time.Time,
 	metrics bool,
 ) {
 	for _, target := range targets {
 		targetKey := target.Key()
 
-		content, leftOut, err := renderTarget(logger, target, data(target, instances), funcs)
+		feed := slices.Clone(instances)
+		for _, r := range removed {
+			if r.at.Add(target.RemoveDelay).After(now) {
+				feed = append(feed, r.ev)
+			}
+		}
+
+		content, leftOut, err := renderTarget(logger, target, data(target, feed), funcs)
 
 		if metrics {
 			failed := 0.0

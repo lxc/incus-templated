@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"text/template"
+	"time"
 
 	"github.com/lxc/incus-compose/iclient"
 	"github.com/lxc/incus-compose/ievent/iutil"
@@ -28,6 +29,12 @@ type Config struct {
 	Metrics bool
 }
 
+// removal is the last running event of an instance that stopped or was deleted.
+type removal struct {
+	ev *iutil.Event
+	at time.Time
+}
+
 // Plugin consumes enriched instance events and deploys each target's rendered template.
 type Plugin struct {
 	logger *slog.Logger
@@ -40,7 +47,11 @@ type Plugin struct {
 	inbox      chan *iutil.Event
 
 	instances map[string]*iutil.Event
+	removed   map[string]removal
 	chain     iutil.ChainState
+
+	// expired fires when the next removal runs out of a target's RemoveDelay.
+	expired <-chan time.Time
 
 	deploy *deployState
 }
@@ -59,6 +70,7 @@ func New(logger *slog.Logger, cfg Config) *Plugin {
 		cfg:       cfg,
 		inbox:     make(chan *iutil.Event, inboxSize),
 		instances: make(map[string]*iutil.Event),
+		removed:   make(map[string]removal),
 		deploy:    newDeployState(),
 	}
 }
@@ -162,6 +174,14 @@ func (p *Plugin) Run(ctx context.Context) error {
 
 			p.processEvent(ctx, ev)
 
+		case <-p.expired:
+			p.expired = nil
+
+			// The sweep end reconciles, and drops what expired meanwhile.
+			if p.chain == iutil.ChainWarm {
+				p.reconcile(ctx)
+			}
+
 		case res := <-p.deploy.done:
 			p.deploy.lastDeployed[res.targetKey] = res.hash
 			delete(p.deploy.cancels, res.targetKey)
@@ -197,17 +217,24 @@ func (p *Plugin) processEvent(ctx context.Context, ev *iutil.Event) {
 	}
 
 	key := ev.ProjectName() + "/" + ev.Name()
-	had := p.instances[key] != nil
+	old, had := p.instances[key]
+	_, held := p.removed[key]
 	inst := ev.Instance()
-	relevant := inst != nil && inst.Running() && p.hasTargetLabels(inst)
+	running := inst != nil && inst.Running()
 
-	if !relevant {
+	if running {
+		delete(p.removed, key)
+	} else if had {
+		p.removed[key] = removal{ev: old, at: time.Now()}
+	}
+
+	if running && p.hasTargetLabels(inst) {
+		p.instances[key] = ev
+	} else {
 		delete(p.instances, key)
-		if !had {
+		if !had && !held {
 			return
 		}
-	} else {
-		p.instances[key] = ev
 	}
 
 	if p.chain != iutil.ChainWarm {
@@ -245,5 +272,36 @@ func (p *Plugin) reconcile(ctx context.Context) {
 		instances = append(instances, ev)
 	}
 
-	reconcileDeployments(ctx, p.deploy, p.logger, p.conn, p.cfg.Targets, p.cfg.Funcs, instances, p.cfg.Metrics)
+	// One now for the timer and the render: an expiry falling between two would never fire.
+	now := time.Now()
+
+	var next time.Time
+
+	for key, r := range p.removed {
+		held := false
+
+		for _, target := range p.cfg.Targets {
+			until := r.at.Add(target.RemoveDelay)
+			if !until.After(now) {
+				continue
+			}
+
+			held = true
+
+			if next.IsZero() || until.Before(next) {
+				next = until
+			}
+		}
+
+		if !held {
+			delete(p.removed, key)
+		}
+	}
+
+	p.expired = nil
+	if !next.IsZero() {
+		p.expired = time.After(time.Until(next))
+	}
+
+	reconcileDeployments(ctx, p.deploy, p.logger, p.conn, p.cfg.Targets, p.cfg.Funcs, instances, p.removed, now, p.cfg.Metrics)
 }

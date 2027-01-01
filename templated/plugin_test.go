@@ -650,3 +650,103 @@ func TestPluginSupersededDeploymentIsNotAnError(t *testing.T) {
 	require.NotContains(t, logs.String(), "level=ERROR")
 	require.NotContains(t, logs.String(), "level=WARN")
 }
+
+func TestPluginRemoveDelay(t *testing.T) {
+	const delay = 500 * time.Millisecond
+
+	start := func(t *testing.T) (p *Plugin, now, delayed string) {
+		t.Helper()
+
+		dir := t.TempDir()
+		now = filepath.Join(dir, "now")
+		delayed = filepath.Join(dir, "delayed")
+
+		p = New(slog.New(slog.NewTextHandler(io.Discard, nil)), Config{Targets: []Target{
+			{Label: "edge", Path: now, Text: listTmpl},
+			{Label: "edge", Path: delayed, Text: listTmpl, RemoveDelay: delay},
+		}})
+		require.NoError(t, p.Setup(iutil.SetupArgs{Next: func(*iutil.Event) {}}))
+
+		ctx, cancel := context.WithCancel(context.Background())
+		stopped := make(chan struct{})
+
+		go func() {
+			defer close(stopped)
+			_ = p.Run(ctx)
+		}()
+
+		t.Cleanup(func() {
+			cancel()
+			<-stopped
+			p.Wait()
+		})
+
+		return p, now, delayed
+	}
+
+	event := func(action string, state iutil.ChainState) *iutil.Event {
+		return iutil.NewEvent(time.Now(), action, "default", "app", "").WithChainState(state)
+	}
+
+	started := func(domain string) *iutil.Event {
+		return event("instance-started", iutil.ChainWarm).
+			WithInstance(iutil.NewInstance(true, "", map[string]string{"user.label.edge": domain}, nil, nil, nil), true)
+	}
+
+	stopped := event("instance-stopped", iutil.ChainWarm).
+		WithInstance(iutil.NewInstance(false, "", map[string]string{"user.label.edge": "app.test"}, nil, nil, nil), true)
+
+	holds := func(path, want string) func() bool {
+		return func() bool {
+			b, err := os.ReadFile(path)
+
+			return err == nil && string(b) == want
+		}
+	}
+
+	t.Run("expires", func(t *testing.T) {
+		p, now, delayed := start(t)
+
+		p.Handle(started("app.test"))
+		require.Eventually(t, holds(delayed, "app.test\n"), 5*time.Second, 5*time.Millisecond)
+
+		removed := time.Now()
+		p.Handle(stopped)
+		p.Handle(event("instance-deleted", iutil.ChainWarm))
+
+		require.Eventually(t, holds(now, ""), 5*time.Second, 5*time.Millisecond, "a target without a delay drops it at once")
+		require.Eventually(t, holds(delayed, ""), 5*time.Second, 5*time.Millisecond, "no later event is needed to drop it")
+		require.GreaterOrEqual(t, time.Since(removed), delay)
+	})
+
+	t.Run("recreated", func(t *testing.T) {
+		p, now, delayed := start(t)
+
+		p.Handle(started("app.test"))
+		require.Eventually(t, holds(delayed, "app.test\n"), 5*time.Second, 5*time.Millisecond)
+
+		p.Handle(stopped)
+		p.Handle(event("instance-deleted", iutil.ChainWarm))
+		require.Eventually(t, holds(now, ""), 5*time.Second, 5*time.Millisecond)
+
+		p.Handle(started("new.test"))
+		require.Eventually(t, holds(delayed, "new.test\n"), 5*time.Second, 5*time.Millisecond, "the new instance replaces the kept one")
+		require.Never(t, func() bool { return !holds(delayed, "new.test\n")() }, 2*delay, 5*time.Millisecond, "the old expiry does not drop the new instance")
+	})
+
+	t.Run("expires while cold", func(t *testing.T) {
+		p, now, delayed := start(t)
+
+		p.Handle(started("app.test"))
+		require.Eventually(t, holds(delayed, "app.test\n"), 5*time.Second, 5*time.Millisecond)
+
+		p.Handle(stopped)
+		require.Eventually(t, holds(now, ""), 5*time.Second, 5*time.Millisecond)
+
+		p.Handle(event(iutil.ActionDisconnected, iutil.ChainCold))
+		require.Never(t, func() bool { return !holds(delayed, "app.test\n")() }, 2*delay, 5*time.Millisecond, "nothing deploys while cold")
+
+		p.Handle(event(iutil.ActionSweepEnd, iutil.ChainWarm))
+		require.Eventually(t, holds(delayed, ""), 5*time.Second, 5*time.Millisecond)
+	})
+}

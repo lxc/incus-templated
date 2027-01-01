@@ -2,6 +2,7 @@ package templated
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -52,6 +53,11 @@ func TestParseTargets(t *testing.T) {
 			}},
 		},
 		{
+			name: "remove delay",
+			in:   "edge,preset=caddy,path=/etc/caddy/Caddyfile,remove-delay=2m",
+			want: []Target{{Label: "edge", Preset: "caddy", Path: "/etc/caddy/Caddyfile", RemoveDelay: 2 * time.Minute, Flags: map[string]string{}}},
+		},
+		{
 			name: "duplicate flag: last wins",
 			in:   "edge,instance=first,instance=second,project=p",
 			want: []Target{{Label: "edge", Instance: "second", Project: "p", Flags: map[string]string{}}},
@@ -77,7 +83,7 @@ func TestParseTargets(t *testing.T) {
 }
 
 func TestParseTargetsRejects(t *testing.T) {
-	for _, in := range []string{"", "   ", "caddy1:myproj:caddy-server"} {
+	for _, in := range []string{"", "   ", "caddy1:myproj:caddy-server", "edge,path=/x,remove-delay=soon"} {
 		_, err := ParseTargets(in)
 		require.Error(t, err, in)
 	}
