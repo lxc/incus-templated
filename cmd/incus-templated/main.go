@@ -121,7 +121,7 @@ func runCommand(cfg *config) *cli.Command {
 			},
 			&TargetFlag{
 				Name:        "target",
-				Usage:       "Target in format '<label>,(instance=<inst>,project=<proj>|path=<path>)[,preset=|template=][,format=|validate=|reload=][,flags...]'; repeatable or comma/space-separated",
+				Usage:       "Target in format '<label>,(instance=<inst>,project=<proj>|path=<path>)[,preset=|template=][,format=|validate=|reload=][,remove-delay=][,flags...]'; repeatable or comma/space-separated",
 				Destination: &cfg.Targets,
 				Sources:     cli.EnvVars("INCUS_TEMPLATED_TARGETS"),
 			},

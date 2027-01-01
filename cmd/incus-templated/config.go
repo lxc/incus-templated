@@ -199,6 +199,10 @@ func (c *config) validate() (*mainActionArgs, error) {
 			return nil, fmt.Errorf("invalid target %q: missing path", t.String())
 		}
 
+		if t.RemoveDelay < 0 {
+			return nil, fmt.Errorf("invalid target %q: negative remove delay %s", t.String(), t.RemoveDelay)
+		}
+
 		other, ok := written[t.Key()]
 		if ok {
 			return nil, fmt.Errorf("invalid target %q: writes the same file as %q", t.String(), other)

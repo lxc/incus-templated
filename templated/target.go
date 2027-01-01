@@ -3,6 +3,7 @@ package templated
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Target is one rendered file: which instances feed it, where it lands, and how it is checked and applied.
@@ -18,6 +19,9 @@ type Target struct {
 	Validate []string          `yaml:"validate"`
 	Reload   []string          `yaml:"reload"`
 	Flags    map[string]string `yaml:"flags"`
+
+	// RemoveDelay keeps an instance in the file this long after it stopped or was deleted.
+	RemoveDelay time.Duration `yaml:"remove_delay"`
 }
 
 // String names the target for logs.
@@ -72,6 +76,13 @@ func ParseTargets(s string) ([]Target, error) {
 				t.Validate = command(v)
 			case "reload":
 				t.Reload = command(v)
+			case "remove-delay":
+				d, err := time.ParseDuration(v)
+				if err != nil {
+					return nil, fmt.Errorf("invalid target %q: remove-delay: %w", e.Raw, err)
+				}
+
+				t.RemoveDelay = d
 			default:
 				t.Flags[k] = v
 			}

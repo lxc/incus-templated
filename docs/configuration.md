@@ -21,7 +21,7 @@ Every flag maps to exactly **one canonical environment variable** prefixed with 
 | `--remote` | `INCUS_REMOTE` | | Connect using an existing remote from Incus CLI configuration. |
 | `--use-remote` | `INCUS_TEMPLATED_USE_REMOTE` | `false` | Allow Incus CLI configuration files (`~/.config/incus`) to be used. |
 | `--project` | `INCUS_TEMPLATED_PROJECTS` | | Monitored Incus project(s). Can be repeated. If empty, monitors all visible projects. |
-| `--target` | `INCUS_TEMPLATED_TARGETS` | | Target in `<label>,(instance=<inst>,project=<proj>\|path=<path>)[,preset=<name>\|template=<file>][,format=<cmd>][,validate=<cmd>][,reload=<cmd>][,<key>=<value>...]` format (repeatable or comma/space-separated). See [Targets](#targets). |
+| `--target` | `INCUS_TEMPLATED_TARGETS` | | Target in `<label>,(instance=<inst>,project=<proj>\|path=<path>)[,preset=<name>\|template=<file>][,format=<cmd>][,validate=<cmd>][,reload=<cmd>][,remove-delay=<duration>][,<key>=<value>...]` format (repeatable or comma/space-separated). See [Targets](#targets). |
 | `--config` | `INCUS_TEMPLATED_CONFIG` | | YAML file with more targets and `templates_dir`. See [Config file](#config-file). |
 | `--templates-dir` | `INCUS_TEMPLATED_TEMPLATES_DIR` | | Directory relative `template=` paths are resolved against. Overrides `templates_dir` from `--config`. |
 | `--debounce-window` | `INCUS_TEMPLATED_DEBOUNCE_WINDOW` | `250ms` | Quiet period before flushing burst events to avoid redundant reloads. |
@@ -45,6 +45,7 @@ A target is one rendered file. It names:
 - **where it lands**: `instance=<inst>,project=<proj>` writes inside an Incus instance (path defaults to the preset's, or set `path=`), `path=<path>` alone writes to the local filesystem;
 - **the template**: `preset=<name>` or `template=<file>`;
 - optional **commands**: `format`, `validate`, `reload`;
+- an optional **remove delay**: see [Keeping removed instances](#keeping-removed-instances);
 - any other `key=value`: passed to the template as `.Flags`.
 
 ### Deployment flow
@@ -72,6 +73,20 @@ A failed step is retried with backoff, up to 10 attempts.
 | reload | `caddy reload --config {path} --adapter caddyfile` |
 
 Set a field to override it, or to an empty value to turn the step off: `validate=` on a flag, `validate: []` in YAML.
+
+### Keeping removed instances
+
+An instance leaves the file as soon as it stops. Recreating a container for an update therefore drops its domain from Caddy for a moment, and browsers report an SSL protocol error because Caddy has no certificate loaded for it. `remove-delay` keeps the instance in the file, with its last address, for that long after it stops or is deleted:
+
+```bash
+--target edge,preset=caddy,instance=caddy,project=default,remove-delay=2m
+```
+
+In a config file the key is `remove_delay: 2m`. Once an instance with the same project and name runs again, it replaces the kept one at once. Until then Caddy answers `502` for that domain. Pick a delay longer than an update takes, and no longer:
+
+- Scaling down keeps the removed replica as an upstream until the delay ends, so some requests fail unless the vhost template sets `lb_try_duration` or health checks.
+- Incus may give the old address to another instance before the delay ends.
+- The delay is not persisted: restarting `incus-templated` drops the kept instances.
 
 ### Examples
 

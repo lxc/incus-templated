@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `remove-delay=<duration>` on a target (`remove_delay` in `--config`) keeps an
+  instance in the file that long after it stops or is deleted, so recreating a
+  container no longer drops its domain from Caddy and fails TLS handshakes in
+  between. Off by default. (by @jochumdev)
+
 ## [v1.0.0] - 2026-12-27
 
 ### Fixed

@@ -86,6 +86,7 @@ func TestConfigValidateRejects(t *testing.T) {
 		{"template file missing", templated.Target{Label: "a", Path: "/x", Template: "/nonexistent.tmpl"}, "reading template"},
 		{"template syntax error", templated.Target{Label: "a", Path: "/x", Text: "{{ range .Instances }"}, "parsing template"},
 		{"template unknown func", templated.Target{Label: "a", Path: "/x", Text: "{{ vhostz . }}"}, "parsing template"},
+		{"negative remove delay", templated.Target{Label: "a", Path: "/x", Text: "x", RemoveDelay: -time.Second}, "negative remove delay"},
 	}
 
 	for _, tc := range tests {
@@ -129,6 +130,7 @@ targets:
     instance: caddy
     project: default
     reload: [caddy, reload, --config, "{path}"]
+    remove_delay: 2m
 `), 0o600))
 
 	cfg := newConfig()
@@ -147,6 +149,7 @@ targets:
 	require.Equal(t, "edge", args.Targets[1].Label)
 	require.Equal(t, []string{"caddy", "reload", "--config", "{path}"}, args.Targets[1].Reload)
 	require.Equal(t, caddy.Preset().Format, args.Targets[1].Format)
+	require.Equal(t, 2*time.Minute, args.Targets[1].RemoveDelay)
 
 	require.Equal(t, "caddy", args.Targets[2].Label)
 
